@@ -20,3 +20,6 @@ config.json
 
 # Paquetes zip generados para entrega a clientes
 dist/
+
+# Acceso directo local (se regenera con Crear OperaMar.bat)
+*.lnk
