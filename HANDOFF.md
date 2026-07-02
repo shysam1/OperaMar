@@ -37,7 +37,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 
 - **F0 Scaffold** — HECHO (Claude Code, 2026-07-01)
 - **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
-- **F2 Productos/figuras** — pendiente (Cursor)
+- **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — pendiente (Cursor Excel / Claude informe)
 - **F4 UI wizard OperaMar** — pendiente (Cursor)
 - **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
@@ -49,6 +49,18 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-01 · F2: productos y figuras de ventanas (Cursor)
+*Qué/por qué:* implementados los 7 productos de PLAN.md §4.4 con registro
+adaptativo (`requiere=[...]`, `aplicable` para duración/espera/sensibilidad) y
+el orquestador que genera multipanel + PNGs individuales a 160 dpi. Las figuras
+consumen `ventanas.estadisticas_operatividad()` y `ventanas.sensibilidad_hs()`
+sin recalcular estadística.
+*Archivos:* `productos_ventanas.py`, `tablero_ventanas.py`, `test_productos_ventanas.py`.
+*Notas:* verificado con `era5_serie.nc` del Tablero (7 PNG + multipanel);
+multipanel también con serie sin viento (productos de viento se adaptan en la
+serie anual y diagnóstico omite criterio omitido). `pytest -q`: 33 tests en
+verde. Para F3: `generar_tablero()` ya devuelve `kpi` y rutas en `destino/`.
 
 ### 2026-07-01 · F1: motor de ventanas + faenas + tests (Claude Code)
 *Qué/por qué:* implementado el corazón del producto según PLAN.md §4.2–4.3:
