@@ -4,6 +4,20 @@
 
 Pensado para contratistas marítimos, consultoras costeras y estudios de plazos en obras portuarias.
 
+## Capturas
+
+| Inicio | Selección y edición de faenas |
+|---|---|
+| ![Inicio](docs/capturas/01_inicio.png) | ![Faenas](docs/capturas/02_faenas.png) |
+
+| Resultados por faena | Comparación entre faenas |
+|---|---|
+| ![Resultados](docs/capturas/03_resultados.png) | ![Comparación](docs/capturas/04_comparacion.png) |
+
+Ejemplo de tablero multipanel generado (dragado TSHD, serie ERA5 real):
+
+![Tablero multipanel](docs/capturas/05_tablero_demo.png)
+
 ## Requisitos
 
 - **Windows 10/11** (64 bits) con [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (suele venir con Edge).
