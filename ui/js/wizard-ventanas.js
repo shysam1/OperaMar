@@ -92,18 +92,13 @@ window.OperaMar = window.OperaMar || {};
   }
 
   function collectFaenasSeleccionadas() {
+    // Cada faena marcada usa su versión editada (override) si existe.
     const out = [];
     const catalogo = O.state.ctx.catalogo || [];
-    const checked = [...document.querySelectorAll("[data-faena-idx]:checked")];
-    const editIdx = checked.length === 1
-      ? parseInt(checked[0].dataset.faenaIdx, 10) : -1;
-    checked.forEach((el) => {
+    const overrides = O.state.ctx.faenaOverrides || {};
+    document.querySelectorAll("[data-faena-idx]:checked").forEach((el) => {
       const idx = parseInt(el.dataset.faenaIdx, 10);
-      if (idx === editIdx) {
-        out.push(faenaFromEditor("fe"));
-      } else {
-        out.push({ ...catalogo[idx] });
-      }
+      out.push({ ...(overrides[idx] || catalogo[idx]) });
     });
     if (document.getElementById("faena-custom-enable")?.checked) {
       out.push(faenaFromEditor("fc"));
@@ -113,7 +108,7 @@ window.OperaMar = window.OperaMar || {};
 
   function editorFaenaHtml(prefix, titulo) {
     return `
-      <h4 class="section-title">${titulo}</h4>
+      ${titulo ? `<h4 class="section-title">${titulo}</h4>` : ""}
       <div class="field-row">
         <label class="field">Nombre<input id="${prefix}-nombre"/></label>
         <label class="field">Hs máx [m]<input type="number" step="0.1" id="${prefix}-hs"/></label>
@@ -237,24 +232,34 @@ window.OperaMar = window.OperaMar || {};
         O.state.ctx.catalogo = res?.faenas || [];
       }
       const cat = O.state.ctx.catalogo;
+      const overrides = O.state.ctx.faenaOverrides || {};
       const checks = cat.map((f, i) => {
-        const sel = (O.state.ctx.faenasPrevias || []).some((x) => x.nombre === f.nombre);
+        const fx = overrides[i] || f;
+        const sel = (O.state.ctx.faenasPrevias || []).some((x) => x.nombre === fx.nombre);
         return `<label class="radio faena-check-label">
-          <input type="checkbox" data-faena-idx="${i}" ${sel ? "checked" : ""}/> ${O.esc(f.nombre)}
-          <span class="hint">Hs≤${f.hs_max} m · ${f.duracion_min_h} h mín.</span>
+          <input type="checkbox" data-faena-idx="${i}" ${sel ? "checked" : ""}/>
+          <span data-faena-name="${i}">${O.esc(fx.nombre)}</span>
+          <span class="hint" data-faena-hint="${i}">Hs≤${fx.hs_max} m · ${fx.duracion_min_h} h mín.</span>
         </label>`;
       }).join("");
+      const opciones = cat.map((f, i) =>
+        `<option value="${i}">${O.esc((overrides[i] || f).nombre)}</option>`).join("");
       return `<div class="form-card">
         <p class="hint warn"><strong>Umbrales referenciales:</strong> dependen del equipo y del procedimiento del contratista. Ajústalos según tu proyecto.</p>
         <h4 class="section-title">Catálogo</h4>
+        <p class="hint">Marca las faenas que quieres analizar.</p>
         <div class="faena-checklist">${checks}</div>
+        <hr class="soft-divider"/>
+        <div class="field-row" style="align-items:flex-end">
+          <label class="field" style="max-width:340px">Editar faena
+            <select id="fe-sel">${opciones}</select>
+          </label>
+        </div>
+        <p class="hint">Los cambios se guardan solos y se aplican al análisis si la faena está marcada.</p>
+        ${editorFaenaHtml("fe", "")}
         <hr class="soft-divider"/>
         <label class="radio"><input type="checkbox" id="faena-custom-enable"/> Agregar faena personalizada</label>
         <div id="custom-faena-fields" class="hidden">${editorFaenaHtml("fc", "Faena personalizada")}</div>
-        <hr class="soft-divider"/>
-        <h4 class="section-title">Editar faena seleccionada</h4>
-        <p class="hint">Marca una sola faena del catálogo para ajustar sus umbrales antes del análisis.</p>
-        ${editorFaenaHtml("fe", "Umbrales de la faena activa")}
       </div>`;
     },
 
@@ -356,19 +361,39 @@ window.OperaMar = window.OperaMar || {};
         document.getElementById("faena-custom-enable")?.addEventListener("change", (ev) => {
           document.getElementById("custom-faena-fields").classList.toggle("hidden", !ev.target.checked);
         });
-        document.querySelectorAll("[data-faena-idx]").forEach((cb) => {
-          cb.onchange = () => {
-            const idx = parseInt(cb.dataset.faenaIdx, 10);
-            const checked = document.querySelectorAll("[data-faena-idx]:checked");
-            if (checked.length === 1 && cb.checked) {
-              O.state.ctx.faenaEditIdx = 0;
-              loadFaenaToEditor(O.state.ctx.catalogo[idx], "fe");
-            }
-          };
-        });
-        if (O.state.ctx.catalogo?.length && document.querySelectorAll("[data-faena-idx]:checked").length === 1) {
-          const cb = document.querySelector("[data-faena-idx]:checked");
-          loadFaenaToEditor(O.state.ctx.catalogo[parseInt(cb.dataset.faenaIdx, 10)], "fe");
+
+        // Edición por dropdown: cada faena guarda su versión editada (override).
+        O.state.ctx.faenaOverrides = O.state.ctx.faenaOverrides || {};
+        const overrides = O.state.ctx.faenaOverrides;
+        const sel = document.getElementById("fe-sel");
+
+        const cargarEditor = (idx) => {
+          O.state.ctx.faenaEditIdx = idx;
+          loadFaenaToEditor(overrides[idx] || O.state.ctx.catalogo[idx], "fe");
+        };
+        const guardarEditor = () => {
+          const idx = O.state.ctx.faenaEditIdx ?? 0;
+          const f = faenaFromEditor("fe");
+          overrides[idx] = f;
+          const hint = document.querySelector(`[data-faena-hint="${idx}"]`);
+          if (hint) hint.textContent = `Hs≤${f.hs_max} m · ${f.duracion_min_h} h mín.`;
+          const nombre = document.querySelector(`[data-faena-name="${idx}"]`);
+          if (nombre) nombre.textContent = f.nombre;
+          const opt = sel?.options?.[idx];
+          if (opt) opt.textContent = f.nombre;
+        };
+
+        if (sel && O.state.ctx.catalogo?.length) {
+          const idxInicial = O.state.ctx.faenaEditIdx ?? 0;
+          sel.value = String(idxInicial);
+          cargarEditor(idxInicial);
+          sel.onchange = () => cargarEditor(parseInt(sel.value, 10));
+        }
+        for (const fid of ["fe-nombre", "fe-hs", "fe-tp", "fe-viento",
+                           "fe-dur", "fe-diurno", "fe-sectores", "fe-desc"]) {
+          const el = document.getElementById(fid);
+          el?.addEventListener("input", guardarEditor);
+          el?.addEventListener("change", guardarEditor);
         }
       }
 

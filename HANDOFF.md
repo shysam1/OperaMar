@@ -50,6 +50,23 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-02 · Mejoras UI por feedback del usuario (Claude Code)
+*Qué/por qué:* cuatro ajustes pedidos tras probar la app: (1) **inicio
+rediseñado** — la única "card de módulo" heredada del Tablero se veía pelada;
+ahora es un hero con botón CTA "Nuevo análisis", 3 tarjetas de características
+no clickeables y una tira con los 5 pasos del flujo (se eliminó el CSS de
+`.cards/.card`, ya sin uso); (2) **textarea de Descripción arreglado** — no
+estaba estilizado en `.field` y salía como recuadro mínimo del navegador
+(afectaba a "Editar faena" y a "Faena personalizada"); (3) **edición de faenas
+por dropdown** — reemplaza el mecanismo de "marca una sola para editar": un
+selector "Editar faena" elige cuál editar, los cambios se guardan solos en
+`ctx.faenaOverrides` (por índice) y se aplican al análisis si la faena está
+marcada; el checklist y el dropdown actualizan nombre/umbral en vivo; (4)
+footer del inicio ahora dice "OperaMar — creado por Javier Tarrazón".
+*Archivos:* `ui/styles.css`, `ui/js/views.js`, `ui/js/wizard-ventanas.js`.
+*Notas:* sintaxis JS verificada con node --check; app arranca sin errores.
+Los overrides persisten en la sesión del wizard (ctx serializable).
+
 ### 2026-07-02 · QA final F5: aprobado — proyecto completo (Claude Code)
 *Qué/por qué:* QA de cierre. Verificado: README consistente con la UI (el menú
 "Credenciales ERA5" existe en index.html/views.js), zip de entrega completo y

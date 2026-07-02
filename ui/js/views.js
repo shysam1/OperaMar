@@ -41,24 +41,43 @@ window.OperaMar = window.OperaMar || {};
         ? `<button type="button" class="btn secondary btn-sm" id="repeat-era5">Repetir último ERA5 (${O.esc(p.era5_lat)}, ${O.esc(p.era5_lon)})</button>`
         : "";
 
+      const pasos = O.WIZARDS.ventanas.pasos.map((s) => s.titulo);
+      const flujo = pasos
+        .map((t) => `<span class="flow-chip">${O.esc(t)}</span>`)
+        .join('<span aria-hidden="true">→</span>');
+
       O.main().innerHTML = `
         <h2 class="hero-title">OperaMar</h2>
         <p class="hero-sub">Estima operatividad y ventanas de trabajo marítimo desde oleaje y viento (ERA5 o archivo local). ${cdsBadge}</p>
         ${sesHtml}
-        ${repeatEra5 ? `<p class="home-actions">${repeatEra5}</p>` : ""}
-        <div class="cards">
-          <article class="card analizar" data-wizard="ventanas">
-            <div class="card-head"><div class="card-icon">${O.ICONS.ventanas}</div><h3>Análisis de ventanas operacionales</h3></div>
-            <p>Datos ERA5 o archivo propio → faenas con umbrales → dashboard de operatividad → Excel, CSV e informe.</p>
-            <span class="card-link">Empezar →</span>
-          </article>
+        <div class="hero-actions">
+          <button type="button" class="btn primary hero-cta" id="start-ventanas">Nuevo análisis →</button>
+          ${repeatEra5}
         </div>
+        <div class="features">
+          <div class="feature">
+            <div class="feature-icon">🌊</div>
+            <h4>Clima real de 40+ años</h4>
+            <p>Descarga ERA5 (oleaje + viento) en cualquier punto del mar, o carga tu propia serie (.nc, .mat, .csv).</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">⚓</div>
+            <h4>Faenas con umbrales</h4>
+            <p>Catálogo editable: dragado, buceo, izaje y más. Ventanas de trabajo válidas según la duración mínima de cada faena.</p>
+          </div>
+          <div class="feature">
+            <div class="feature-icon">📄</div>
+            <h4>Entregables listos</h4>
+            <p>Heatmaps de operatividad mes×año, Excel con formato, CSV horario e informe Word con un clic.</p>
+          </div>
+        </div>
+        <div class="flow-strip">${flujo}</div>
         ${recHtml}
         <footer class="footer">
-          <span>OperaMar — Javier Tarrazón</span>
+          <span>OperaMar — creado por Javier Tarrazón</span>
         </footer>`;
 
-      O.main().querySelector(".card")?.addEventListener("click", () => {
+      document.getElementById("start-ventanas")?.addEventListener("click", () => {
         O.startWizard("ventanas");
       });
       document.getElementById("resume-wizard")?.addEventListener("click", () => {
