@@ -38,7 +38,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F0 Scaffold** — HECHO (Claude Code, 2026-07-01)
 - **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
-- **F3 Export Excel + informe docx** — Excel HECHO (Cursor, 2026-07-01); informe docx pendiente (Claude Code)
+- **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
 - **F4 UI wizard OperaMar** — pendiente (Cursor)
 - **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
 
@@ -49,6 +49,23 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-01 · F3 (informe docx) + QA del Excel (Claude Code)
+*Qué/por qué:* cierre de F3. QA del Excel de Cursor: APROBADO sin cambios
+(verificación cruzada del xlsx real contra el motor: KPIs 94,1/94,0 idénticos,
+celda 2025-Jul "89.6*" con faltante 7,3 % correctamente marcada, formato
+condicional presente). Implementado `informe_operamar.py` según PLAN.md §4.6:
+memoria técnica profesional (portada, Objetivo, Datos con validación física,
+Metodología con tabla de umbrales y definiciones, Resultados con KPIs +
+climatología + figuras numeradas con caption itálica, Limitaciones; sin
+Conclusiones, TNR 11, coma decimal). Consume stats + PNGs de
+`tablero_ventanas.generar_tablero()` sin recalcular; CLI propio para generar
+figuras+informe de una vez.
+*Archivos:* `informe_operamar.py`, `test_informe_operamar.py`.
+*Notas:* 42 tests en verde. Informe real verificado visualmente página a
+página (export PDF + render). Para F4: la UI debe llamar `generar_tablero()`
+→ `exportar_excel()`/`exportar_csv()` → `generar_informe()` con los campos
+proyecto/autor editables del wizard. F3 CERRADA.
 
 ### 2026-07-01 · F3 (Excel): export_excel.py (Cursor)
 *Qué/por qué:* exportación Excel/CSV según PLAN.md §4.5. `exportar_excel(stats)`
