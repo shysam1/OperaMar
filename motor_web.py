@@ -480,6 +480,7 @@ def exportar_informe_ventanas(ruta, faena_dict, proyecto="", autor="",
     """Informe .docx con figuras ya generadas en la carpeta de la faena."""
     from informe_operamar import generar_informe
     import tablero_ventanas
+    import ventanas
 
     p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
     try:
@@ -491,7 +492,9 @@ def exportar_informe_ventanas(ruta, faena_dict, proyecto="", autor="",
                 figuras[nombre] = png
         slug = tablero_ventanas._slug(faena.nombre)
         out = Path(ruta_salida) if ruta_salida else dest / f"informe_{slug}.docx"
-        val = validacion.validar(ds)
+        # Validar con el viento derivado para que el chequeo de Vel_v aplique
+        # (mismo criterio que el CLI de informe_operamar).
+        val = validacion.validar(ventanas.agregar_viento_derivado(ds))
         ruta_doc = generar_informe(
             stats, out, figuras=figuras,
             proyecto=proyecto or "", autor=autor or "",

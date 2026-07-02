@@ -39,7 +39,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
-- **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01)
+- **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01; QA Claude Code 2026-07-02)
 - **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
 
 ## Entorno
@@ -49,6 +49,22 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-02 · QA F4: aprobado con un fix menor (Claude Code)
+*Qué/por qué:* revisión completa de F4. Verificado: nombres de endpoints
+JS↔Python calzan todos (O.py en wizard-ventanas.js vs métodos de Api), sin
+referencias SWAN vivas en la UI (solo 2 reglas CSS muertas `.card.modelar` en
+styles.css — limpiar en F5), branding OperaMar en index.html, la app abre y
+se mantiene viva sin errores de consola, 49 tests en verde. Fix aplicado:
+`exportar_informe_ventanas` validaba la serie cruda sin derivar viento, por lo
+que el chequeo de Vel_v salía "no aplicable" en el informe; ahora valida con
+`agregar_viento_derivado` (mismo criterio que el CLI de informe_operamar).
+*Archivos:* `motor_web.py`.
+*Notas:* riesgo conocido para F5: `analizar_faenas` manda TODAS las vistas
+previas en base64 por el puente JS (~1–2 MB por faena); con series de 40 años
+y varias faenas conviene medir y, si se nota lento, cambiar a `preview_archivo`
+bajo demanda. Los 6 warnings de matplotlib en tests son de `tight_layout` con
+figuras chicas sintéticas, inofensivos. F4 CERRADA.
 
 ### 2026-07-01 · F4: UI wizard OperaMar + puente web (Cursor)
 *Qué/por qué:* reemplazada la UI heredada del Tablero por wizard único de 5 pasos
