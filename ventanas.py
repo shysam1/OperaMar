@@ -76,6 +76,10 @@ def paso_horas(ds):
         raise ValueError("La serie necesita al menos 2 pasos de tiempo.")
     dif = pd.Series(t[1:] - t[:-1])
     paso = dif.mode()[0]
+    if paso <= pd.Timedelta(0):
+        raise ValueError(
+            "El paso temporal de la serie no es válido: hay instantes "
+            "duplicados o desordenados. Revisa el archivo de datos.")
     return paso / pd.Timedelta(hours=1)
 
 

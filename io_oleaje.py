@@ -98,9 +98,28 @@ def construir_dataset(df, atributos_globales=None):
     return ds
 
 
+def _normalizar_tiempo(ds):
+    """
+    Ordena la serie por tiempo y elimina instantes duplicados (conserva el
+    primero). Los archivos del usuario (.csv/.mat, o .nc de otras fuentes)
+    pueden venir desordenados; el motor de ventanas asume tiempo monótono.
+    """
+    if "time" not in ds.coords or ds.sizes.get("time", 0) < 2:
+        return ds
+    t = ds["time"].values
+    if not np.all(t[:-1] <= t[1:]):
+        ds = ds.sortby("time")
+        t = ds["time"].values
+    _, idx = np.unique(t, return_index=True)
+    if idx.size < t.size:
+        ds = ds.isel(time=np.sort(idx))
+    return ds
+
+
 def cargar(ruta, variable_mat="DataTarea", mapeo_csv=None):
     """
-    Carga oleaje desde .mat, .csv o .nc y devuelve un xarray.Dataset.
+    Carga oleaje desde .mat, .csv o .nc y devuelve un xarray.Dataset con el
+    eje temporal ordenado y sin duplicados.
 
     - .nc  : se abre directamente (ya viene en formato Dataset).
     - .mat : matriz numérica nombrada según COLUMNAS_MAT.
@@ -112,7 +131,7 @@ def cargar(ruta, variable_mat="DataTarea", mapeo_csv=None):
     extension = ruta.suffix.lower()
 
     if extension == ".nc":
-        return xr.open_dataset(ruta)
+        return _normalizar_tiempo(xr.open_dataset(ruta))
     if extension == ".mat":
         df = _leer_mat(ruta, variable=variable_mat)
     elif extension == ".csv":
@@ -124,7 +143,8 @@ def cargar(ruta, variable_mat="DataTarea", mapeo_csv=None):
     else:
         raise ValueError(f"Extensión no soportada: {extension}")
 
-    return construir_dataset(df, atributos_globales={"fuente": ruta.name})
+    ds = construir_dataset(df, atributos_globales={"fuente": ruta.name})
+    return _normalizar_tiempo(ds)
 
 
 def guardar_netcdf(ds, ruta):

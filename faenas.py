@@ -12,7 +12,32 @@ bloqueados como tuplas (desde°, hasta°) medidas en sentido horario, pudiendo
 cruzar el norte, p. ej. (315, 45) bloquea 315→360 y 0→45.
 """
 
+import math
 from dataclasses import dataclass, field, asdict
+
+
+def _numero_positivo(valor, etiqueta):
+    """Convierte a float positivo finito; ValueError con mensaje claro si no."""
+    if valor is None:
+        raise ValueError(f"{etiqueta}: falta el valor.")
+    try:
+        x = float(valor)
+    except (TypeError, ValueError):
+        raise ValueError(f"{etiqueta}: {valor!r} no es un número.") from None
+    if not math.isfinite(x) or x <= 0:
+        raise ValueError(f"{etiqueta}: debe ser un número positivo.")
+    return x
+
+
+def _angulo_valido(valor, etiqueta):
+    """Convierte a float finito en [0, 360]; ValueError con mensaje claro si no."""
+    try:
+        x = float(valor)
+    except (TypeError, ValueError):
+        raise ValueError(f"{etiqueta}: {valor!r} no es un número.") from None
+    if not math.isfinite(x) or not (0 <= x <= 360):
+        raise ValueError(f"{etiqueta}: debe estar entre 0 y 360 grados.")
+    return x
 
 
 @dataclass
@@ -30,19 +55,33 @@ class Faena:
     descripcion: str = ""
 
     def __post_init__(self):
-        if self.hs_max <= 0:
-            raise ValueError("hs_max debe ser positivo.")
-        if self.duracion_min_h <= 0:
-            raise ValueError("duracion_min_h debe ser positiva.")
-        if self.tp_max is not None and self.tp_max <= 0:
-            raise ValueError("tp_max debe ser positivo o None.")
-        if self.viento_max is not None and self.viento_max <= 0:
-            raise ValueError("viento_max debe ser positivo o None.")
-        for sector in self.sectores_dir_bloqueados or []:
-            desde, hasta = sector
-            if not (0 <= desde <= 360 and 0 <= hasta <= 360):
-                raise ValueError(
-                    f"Sector {sector}: los ángulos deben estar en [0, 360].")
+        # Los valores pueden venir de la UI como None/NaN/texto: se validan
+        # y convierten aquí para fallar con mensaje claro, no con TypeError.
+        self.nombre = str(self.nombre or "").strip()
+        if not self.nombre:
+            raise ValueError("La faena necesita un nombre.")
+        self.hs_max = _numero_positivo(self.hs_max, "Hs máx [m]")
+        self.duracion_min_h = _numero_positivo(
+            self.duracion_min_h, "Duración mínima de ventana [h]")
+        if self.tp_max is not None:
+            self.tp_max = _numero_positivo(self.tp_max, "Tp máx [s]")
+        if self.viento_max is not None:
+            self.viento_max = _numero_positivo(
+                self.viento_max, "Viento máx [m/s]")
+        if self.sectores_dir_bloqueados:
+            sectores = []
+            for sector in self.sectores_dir_bloqueados:
+                try:
+                    desde, hasta = sector
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        f"Sector bloqueado {sector!r}: usa el formato "
+                        "desde°,hasta° (p. ej. 315,45).") from None
+                sectores.append((
+                    _angulo_valido(desde, "Sector bloqueado (desde)"),
+                    _angulo_valido(hasta, "Sector bloqueado (hasta)"),
+                ))
+            self.sectores_dir_bloqueados = sectores
 
     def a_dict(self):
         """Representación serializable (para la UI y el informe)."""

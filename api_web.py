@@ -255,6 +255,14 @@ class Api:
             return {"ok": False, "error": str(e)}
         return {"ok": True}
 
+    def _ocupado(self):
+        """Dict de error si hay una tarea en hilo corriendo; None si libre."""
+        with self._lock:
+            if self._busy:
+                return {"ok": False,
+                        "error": "Espera a que termine la tarea en curso."}
+        return None
+
     # ---------------------------------------------------------- ventanas (F4)
     def listar_faenas(self):
         return {"ok": True, **motor_web.listar_faenas()}
@@ -280,6 +288,9 @@ class Api:
         return self._run_task("analizar_faenas", trabajo)
 
     def exportar_excel_ventanas(self, ruta, faena_json):
+        ocupado = self._ocupado()
+        if ocupado:
+            return ocupado
         try:
             faena = self._parse_json(faena_json, "faena")
             return {"ok": True, **motor_web.exportar_excel_ventanas(ruta, faena)}
@@ -287,6 +298,9 @@ class Api:
             return {"ok": False, "error": str(e)}
 
     def exportar_csv_serie(self, ruta, faena_json):
+        ocupado = self._ocupado()
+        if ocupado:
+            return ocupado
         try:
             faena = self._parse_json(faena_json, "faena")
             return {"ok": True, **motor_web.exportar_csv_serie(ruta, faena)}
@@ -294,6 +308,9 @@ class Api:
             return {"ok": False, "error": str(e)}
 
     def exportar_informe(self, ruta, faena_json, proyecto="", autor=""):
+        ocupado = self._ocupado()
+        if ocupado:
+            return ocupado
         try:
             faena = self._parse_json(faena_json, "faena")
             return {"ok": True, **motor_web.exportar_informe_ventanas(

@@ -65,7 +65,7 @@ window.OperaMar = window.OperaMar || {};
           </div>
           <div class="feature">
             <h4>Entregables listos</h4>
-            <p>Heatmaps de operatividad mes×año, Excel con formato, CSV horario e informe Word con un clic.</p>
+            <p>Heatmaps de operatividad mes×año, Excel con formato, CSV de la serie e informe Word con un clic.</p>
           </div>
         </div>
         <div class="flow-strip">${flujo}</div>

@@ -44,7 +44,7 @@ La clave se guarda solo en tu equipo (`%USERPROFILE%\.cdsapirc`).
 2. **Revisión** — Resumen de variables, paso temporal y validación física automática (se requiere al menos **Hs**).
 3. **Faenas** — Elige una o más faenas del catálogo o define una personalizada. Puedes editar umbrales (Hs máx, Tp, viento, duración mínima de ventana, horario diurno, sectores bloqueados).
 4. **Resultados** — KPIs (operatividad bruta/útil, ventanas por año, espera mediana), figuras por faena y tabla comparativa si hay varias faenas.
-5. **Exportar** — Excel (`.xlsx`), CSV horario, informe Word (`.docx`) y acceso a la carpeta de salidas.
+5. **Exportar** — Excel (`.xlsx`), CSV de la serie, informe Word (`.docx`) y acceso a la carpeta de salidas.
 
 ## Formatos de entrada aceptados
 
@@ -75,6 +75,7 @@ Las descargas ERA5 nuevas crean carpetas `ERA5_<lat>_<lon>_<fechas>_serie/` con 
 ## Metodología (resumen)
 
 - **Fuente típica:** reanálisis ERA5 (ECMWF) en un punto; oleaje (`Hs`, `Tp`, dirección de procedencia) y viento a 10 m (`u10`, `v10`).
+- **Resolución temporal:** las descargas ERA5 se piden **cada 3 horas** (mantiene las descargas manejables; el oleaje varía lento a esa escala). Si cargas un archivo propio, el análisis se adapta al paso real de tus datos.
 - **Hora:** todo el análisis en **hora local America/Santiago** (los datos ERA5 vienen en UTC).
 - **Direcciones:** convención náutica de **procedencia** (0° = norte, 90° = este).
 - **Operabilidad:** una hora es operable si cumple todos los umbrales activos de la faena; datos faltantes (NaN) cuentan como no operables.

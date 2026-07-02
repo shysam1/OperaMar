@@ -376,19 +376,90 @@ def listar_faenas():
 
 def revision_datos_ventanas(ruta):
     """
-    Revisión de datos para el wizard OperaMar: exige Hs y pasos temporales.
-    Reutiliza validación física y reporte de revision_datos().
+    Revisión de datos para el wizard OperaMar: variables presentes, paso
+    temporal, huecos y validación física. No evalúa los productos legacy del
+    Tablero (irrelevantes aquí y costosos con series largas).
     """
-    res = revision_datos(ruta)
-    tiene_hs = "Hs" in (res.get("variables") or [])
-    n = int(res.get("n_pasos") or 0)
-    res["ok"] = tiene_hs and n > 0
-    if not res["ok"]:
+    import numpy as np
+    import ventanas
+
+    vacio = {
+        "ok": False, "reporte": "", "motivo": "",
+        "variables": [], "n_pasos": 0,
+        "validacion": [], "productos": [], "comparacion": None,
+    }
+    if not ruta or not str(ruta).strip():
+        vacio.update({"reporte": "No se indicó archivo.",
+                      "motivo": "Selecciona un archivo de datos."})
+        return vacio
+    try:
+        p = _ruta_usuario(ruta, "Archivo", debe_existir=True)
+    except ValueError as e:
+        vacio.update({"reporte": str(e),
+                      "motivo": "Ruta no permitida o inexistente."})
+        return vacio
+
+    ds = None
+    lineas = []
+    try:
+        ds = ventanas.agregar_viento_derivado(io_oleaje.cargar(p))
+        variables = list(ds.data_vars)
+        n = int(ds.sizes.get("time", 0))
+        lineas.append(f"Variables presentes: {', '.join(variables) or '(ninguna)'}")
+        lineas.append(f"Pasos de tiempo: {n}")
+        if n >= 2:
+            lineas.append(f"Paso temporal: {ventanas.paso_horas(ds):g} h")
+        for v in ("Hs", "Tp", "Dir", "Vel_v"):
+            if v in ds:
+                pct_nan = float(np.isnan(ds[v].values).mean() * 100.0)
+                if pct_nan > 0:
+                    lineas.append(f"  {v}: {pct_nan:.1f}% de datos faltantes")
+        if "Vel_v" not in ds:
+            lineas.append("Sin viento en los datos: los criterios de viento "
+                          "de las faenas se omitirán.")
+        lineas.append("\nValidación física:")
+        val_items = []
+        for r in validacion.validar(ds):
+            est = _estado_validacion(r)
+            val_items.append({
+                "nombre": r["nombre"], "estado": est,
+                "detalle": r.get("detalle", ""),
+                "n_falla": r.get("n_falla", 0),
+                "n_total": r.get("n_total", 0),
+            })
+            if not r["aplicable"]:
+                lineas.append(f"  [n/a] {r['nombre']}: {r['detalle']}")
+            elif r["n_falla"] == 0:
+                lineas.append(f"  [ok ] {r['nombre']}")
+            else:
+                lineas.append(
+                    f"  [!! ] {r['nombre']}: {r['n_falla']}/{r['n_total']}")
+
+        tiene_hs = "Hs" in variables
+        ok = tiene_hs and n >= 2
+        motivo = ""
         if not tiene_hs:
-            res["motivo"] = "La serie debe incluir la variable Hs."
-        elif n == 0:
-            res["motivo"] = "La serie no tiene pasos de tiempo."
-    return res
+            motivo = "La serie debe incluir la variable Hs."
+        elif n < 2:
+            motivo = "La serie necesita al menos 2 pasos de tiempo."
+        return {
+            "ok": ok,
+            "reporte": "\n".join(lineas),
+            "motivo": motivo,
+            "variables": variables,
+            "n_pasos": n,
+            "validacion": val_items,
+            "productos": [],
+            "comparacion": None,
+        }
+    except Exception as e:
+        lineas.append(f"Error al analizar el archivo:\n{e}")
+        vacio.update({"reporte": "\n".join(lineas),
+                      "motivo": "No se pudieron cargar los datos."})
+        return vacio
+    finally:
+        if ds is not None:
+            ds.close()
 
 
 def _faena_y_stats(ruta, faena_dict):
@@ -418,6 +489,12 @@ def analizar_faenas(ruta, faenas_list, log_fn=None):
     total = len(faenas_list)
     for i, raw in enumerate(faenas_list):
         faena = desde_dict(raw) if isinstance(raw, dict) else raw
+        # Nombres únicos: dos faenas con igual nombre se sufijan para no
+        # sobrescribir resultados (afecta también a la carpeta de salidas).
+        base, k = faena.nombre, 1
+        while faena.nombre in resultados:
+            k += 1
+            faena.nombre = f"{base} ({k})"
         if log_fn:
             log_fn(f"Analizando faena {i + 1}/{total}: {faena.nombre}")
         tab = tablero_ventanas.generar_tablero(str(p), faena=faena)
@@ -451,7 +528,7 @@ def exportar_excel_ventanas(ruta, faena_dict, ruta_salida=None):
 
     p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
     try:
-        dest = (Path(ruta_salida) if ruta_salida else
+        dest = (_ruta_usuario(ruta_salida, "Ruta de salida") if ruta_salida else
                 tablero_ventanas._destino_salidas(p, faena) / "operatividad.xlsx")
         export_excel.exportar_excel(stats, dest)
         registrar_producto(str(dest), "excel_operamar")
@@ -467,7 +544,7 @@ def exportar_csv_serie(ruta, faena_dict, ruta_salida=None):
 
     p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
     try:
-        dest = (Path(ruta_salida) if ruta_salida else
+        dest = (_ruta_usuario(ruta_salida, "Ruta de salida") if ruta_salida else
                 tablero_ventanas._destino_salidas(p, faena) / "serie_horaria.csv")
         export_excel.exportar_csv(ds, stats, dest)
         return {"ruta": str(dest)}
@@ -491,7 +568,8 @@ def exportar_informe_ventanas(ruta, faena_dict, proyecto="", autor="",
             if png.is_file():
                 figuras[nombre] = png
         slug = tablero_ventanas._slug(faena.nombre)
-        out = Path(ruta_salida) if ruta_salida else dest / f"informe_{slug}.docx"
+        out = (_ruta_usuario(ruta_salida, "Ruta de salida") if ruta_salida
+               else dest / f"informe_{slug}.docx")
         # Validar con el viento derivado para que el chequeo de Vel_v aplique
         # (mismo criterio que el CLI de informe_operamar).
         val = validacion.validar(ventanas.agregar_viento_derivado(ds))

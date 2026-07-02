@@ -50,6 +50,35 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-02 · Fixes de la auditoría QA (Claude Code)
+*Qué/por qué:* aplicados los hallazgos del reporte QA (ver conversación /
+commit). **A1** editar faenas, marcar/desmarcar o tocar la personalizada ahora
+invalida `analisisHecho` (antes "Siguiente" mostraba resultados obsoletos).
+**A2** `io_oleaje.cargar` ordena por tiempo y elimina duplicados
+(`_normalizar_tiempo`); `ventanas.paso_horas` rechaza dt ≤ 0 con mensaje claro.
+**A3** `Faena.__post_init__` valida None/NaN/texto con ValueError en español
+(antes TypeError críptico) y convierte strings numéricos. **M1**
+`analizar_faenas` sufija nombres duplicados para no pisar resultados. **M3**
+`ruta_salida` de los exports pasa por `confina_usuario`. **M4**
+`validar_rango_fechas` rechaza fechas futuras y pre-1940. **M5** los exports
+sincrónicos se niegan si hay tarea en hilo corriendo (`Api._ocupado`). **B2**
+`revision_datos_ventanas` es standalone: ya no ejecuta los productos legacy
+del Tablero (más rápido, sin listado confuso) e informa paso temporal, % NaN
+por variable y aviso si no hay viento. **B1** eliminado `prioridad.py`
+(throttling de swan.exe, huérfano) y quitado del empaquetador. **M6**
+documentada la resolución 3-horaria de las descargas ERA5 en README y
+renombrado "CSV serie horaria" → "CSV de la serie" en UI/README. Además la UI
+quedó sin iconos en las tarjetas del inicio (pedido del usuario).
+*Archivos:* `io_oleaje.py`, `ventanas.py`, `faenas.py`, `motor_web.py`,
+`api_web.py`, `io_era5.py`, `empaquetar_entrega.ps1`, `README.md`,
+`ui/js/wizard-ventanas.js`, `ui/js/views.js`, `ui/js/core.js`,
+`test_fixes_qa.py` (nuevo), `prioridad.py` (eliminado).
+*Notas:* 66 tests en verde (17 de regresión nuevos en `test_fixes_qa.py`,
+uno por hallazgo). App verificada arrancando sin errores. Pendientes
+aceptados: M2 se considera cubierto por A1 (el flujo regenera figuras antes de
+exportar); B3 (previews bajo demanda) sigue anotado por si se siente lento con
+40 años; el zip de entrega debe regenerarse (`empaquetar_entrega.bat`).
+
 ### 2026-07-02 · Mejoras UI por feedback del usuario (Claude Code)
 *Qué/por qué:* cuatro ajustes pedidos tras probar la app: (1) **inicio
 rediseñado** — la única "card de módulo" heredada del Tablero se veía pelada;

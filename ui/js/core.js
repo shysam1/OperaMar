@@ -17,7 +17,7 @@ window.OperaMar = window.OperaMar || {};
         { id: "revision", titulo: "Revisión", ayuda: "Chequeos físicos automáticos y variables presentes. Se requiere Hs como mínimo." },
         { id: "faenas", titulo: "Faenas", ayuda: "Elige una o más faenas del catálogo o define una personalizada. Los umbrales son referenciales y editables." },
         { id: "resultados", titulo: "Resultados", ayuda: "KPIs, heatmap de operatividad y figuras por faena. Si hay varias faenas, compara en la tabla." },
-        { id: "exportar", titulo: "Exportar", ayuda: "Excel, CSV horario, informe .docx y carpeta de figuras PNG." },
+        { id: "exportar", titulo: "Exportar", ayuda: "Excel, CSV de la serie, informe .docx y carpeta de figuras PNG." },
       ],
     },
   };

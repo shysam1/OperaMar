@@ -222,20 +222,36 @@ _MIN_DIAS_SUBDIVISION = 7          # no partir tramos más pequeños que esto
 _MAX_TRAMOS_PARALELO = 2
 
 
+# ERA5 comienza en 1940; los últimos ~5 días aún no están consolidados.
+_ERA5_FECHA_MINIMA = np.datetime64("1940-01-01")
+
+
 def validar_rango_fechas(inicio, fin):
     """
-    Comprueba que inicio/fin sean fechas parseables y fin >= inicio.
+    Comprueba que inicio/fin sean fechas parseables, fin >= inicio y que el
+    rango exista en ERA5 (desde 1940, sin fechas futuras).
     Devuelve (inicio, fin) como cadenas normalizadas.
     """
     s0, s1 = str(inicio).strip(), str(fin).strip()
     if not s0 or not s1:
         raise ValueError("Faltan fechas de inicio/fin.")
-    t0 = np.datetime64(s0)
-    t1 = np.datetime64(s1)
+    try:
+        t0 = np.datetime64(s0)
+        t1 = np.datetime64(s1)
+    except ValueError:
+        raise ValueError(
+            "Fechas de inicio/fin no válidas (usa AAAA-MM-DD).") from None
     if np.isnat(t0) or np.isnat(t1):
         raise ValueError("Fechas de inicio/fin no válidas (usa AAAA-MM-DD).")
     if t1 < t0:
         raise ValueError("La fecha fin debe ser igual o posterior a inicio.")
+    if t0 < _ERA5_FECHA_MINIMA:
+        raise ValueError("ERA5 comienza en 1940: usa un inicio desde 1940-01-01.")
+    hoy = np.datetime64("today")
+    if t1 > hoy:
+        raise ValueError(
+            "La fecha fin no puede ser futura (ERA5 publica con unos días "
+            "de retraso).")
     return s0, s1
 
 

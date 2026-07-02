@@ -63,7 +63,6 @@ $archivosIncluir = @(
   "io_oleaje.py",
   "io_era5.py",
   "borde_oleaje.py",
-  "prioridad.py",
   "faenas.py",
   "ventanas.py",
   "export_excel.py",

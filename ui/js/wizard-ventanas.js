@@ -294,7 +294,7 @@ window.OperaMar = window.OperaMar || {};
         </div>
         <div class="field-row" style="margin-top:12px;flex-wrap:wrap;gap:8px">
           <button type="button" class="btn primary" id="exp-excel">Excel (.xlsx)</button>
-          <button type="button" class="btn primary" id="exp-csv">CSV serie horaria</button>
+          <button type="button" class="btn primary" id="exp-csv">CSV de la serie</button>
           <button type="button" class="btn primary" id="exp-informe">Informe (.docx)</button>
           <button type="button" class="btn secondary" id="exp-carpeta">Abrir carpeta de salidas</button>
         </div>
@@ -358,9 +358,23 @@ window.OperaMar = window.OperaMar || {};
       }
 
       if (id === "faenas") {
+        // Cualquier cambio en faenas invalida el análisis anterior (si no,
+        // "Siguiente" mostraría resultados obsoletos de la config previa).
+        const invalidarAnalisis = () => { O.state.analisisHecho = false; };
+
         document.getElementById("faena-custom-enable")?.addEventListener("change", (ev) => {
           document.getElementById("custom-faena-fields").classList.toggle("hidden", !ev.target.checked);
+          invalidarAnalisis();
         });
+        document.querySelectorAll("[data-faena-idx]").forEach((cb) => {
+          cb.addEventListener("change", invalidarAnalisis);
+        });
+        for (const fid of ["fc-nombre", "fc-hs", "fc-tp", "fc-viento",
+                           "fc-dur", "fc-diurno", "fc-sectores", "fc-desc"]) {
+          const el = document.getElementById(fid);
+          el?.addEventListener("input", invalidarAnalisis);
+          el?.addEventListener("change", invalidarAnalisis);
+        }
 
         // Edición por dropdown: cada faena guarda su versión editada (override).
         O.state.ctx.faenaOverrides = O.state.ctx.faenaOverrides || {};
@@ -375,6 +389,7 @@ window.OperaMar = window.OperaMar || {};
           const idx = O.state.ctx.faenaEditIdx ?? 0;
           const f = faenaFromEditor("fe");
           overrides[idx] = f;
+          invalidarAnalisis();
           const hint = document.querySelector(`[data-faena-hint="${idx}"]`);
           if (hint) hint.textContent = `Hs≤${f.hs_max} m · ${f.duracion_min_h} h mín.`;
           const nombre = document.querySelector(`[data-faena-name="${idx}"]`);
