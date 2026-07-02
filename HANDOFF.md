@@ -38,7 +38,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F0 Scaffold** — HECHO (Claude Code, 2026-07-01)
 - **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
-- **F3 Export Excel + informe docx** — pendiente (Cursor Excel / Claude informe)
+- **F3 Export Excel + informe docx** — Excel HECHO (Cursor, 2026-07-01); informe docx pendiente (Claude Code)
 - **F4 UI wizard OperaMar** — pendiente (Cursor)
 - **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
 
@@ -49,6 +49,17 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-01 · F3 (Excel): export_excel.py (Cursor)
+*Qué/por qué:* exportación Excel/CSV según PLAN.md §4.5. `exportar_excel(stats)`
+escribe 5 hojas (Resumen con faena+KPIs+disclaimer, Operatividad con matriz
+útil y formato condicional rojo-amarillo-verde, Climatología, Ventanas válidas,
+Esperas mensual+detalle) en Calibri 11. `exportar_csv(ds, stats)` exporta la
+serie horaria con columnas disponibles y flag operable desde la máscara.
+*Archivos:* `export_excel.py`, `test_export_excel.py`.
+*Notas:* consume `estadisticas_operatividad()` sin recalcular. Verificado con
+`era5_serie.nc` del Tablero (`salidas/era5_serie/dragado_tshd/`). `pytest -q`:
+38 tests en verde. Pendiente F3: `informe_operamar.py` (Claude Code).
 
 ### 2026-07-01 · QA F2: eje de fechas y detalles de figuras (Claude Code)
 *Qué/por qué:* revisión de F2 contra PLAN.md §4.4/§5. F2 quedó bien (números
