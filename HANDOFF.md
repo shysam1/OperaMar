@@ -50,6 +50,20 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-01 · QA F2: eje de fechas y detalles de figuras (Claude Code)
+*Qué/por qué:* revisión de F2 contra PLAN.md §4.4/§5. F2 quedó bien (números
+cruzados contra el motor: Hs 5,9 % y viento 0,3 % de bloqueo coinciden). Tres
+arreglos: (1) eje de fechas de la serie anual ilegible — `MaxNLocator` sobre
+fechas reemplazado por `AutoDateLocator` + formateador propio con meses en
+español (el locale del SO no es confiable); (2) banda P10–P90 de la
+climatología quedaba oculta tras las barras — ahora naranja con zorder sobre
+ellas; (3) variable local `rutas` en `tablero_ventanas._guardar_individuales`
+sombreaba el módulo `rutas` — renombrada a `generados`.
+*Archivos:* `productos_ventanas.py`, `tablero_ventanas.py`.
+*Notas:* 33 tests en verde; tablero real regenerado y verificado visualmente.
+F2 CERRADA. Siguiente: F3 (Cursor hace `export_excel.py`; el informe docx
+`informe_operamar.py` lo hace Claude Code).
+
 ### 2026-07-01 · F2: productos y figuras de ventanas (Cursor)
 *Qué/por qué:* implementados los 7 productos de PLAN.md §4.4 con registro
 adaptativo (`requiere=[...]`, `aplicable` para duración/espera/sensibilidad) y

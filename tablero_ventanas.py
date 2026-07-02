@@ -122,7 +122,7 @@ def _construir_multipanel(disponibles, faena, periodo, omitidos=None):
 def _guardar_individuales(disponibles, destino):
     """Guarda cada panel como PNG suelto a 160 dpi."""
     stems = _nombres_archivo()
-    rutas = {}
+    generados = {}
     for item in disponibles:
         stem = stems.get(item["nombre"], item["nombre"][:30].lower().replace(" ", "_"))
         fig, ax = plt.subplots(figsize=(6.5, 4.5))
@@ -131,10 +131,10 @@ def _guardar_individuales(disponibles, destino):
             fig.tight_layout()
             ruta = destino / f"{stem}.png"
             fig.savefig(ruta, dpi=_DPI_INDIVIDUAL, bbox_inches="tight")
-            rutas[item["nombre"]] = ruta
+            generados[item["nombre"]] = ruta
         finally:
             plt.close(fig)
-    return rutas
+    return generados
 
 
 def generar_tablero(ruta_entrada, faena=None, ruta_png=None, anio=None,

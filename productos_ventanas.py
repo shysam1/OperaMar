@@ -20,7 +20,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
-from matplotlib.ticker import MaxNLocator
+import matplotlib.dates as mdates
+from matplotlib.ticker import FuncFormatter
 
 import ventanas
 from ventanas import UMBRAL_FALTANTE_PCT
@@ -35,6 +36,14 @@ _MESES = ("Ene", "Feb", "Mar", "Abr", "May", "Jun",
 
 # Rango de Hs para la curva de sensibilidad (m).
 _HS_SENSIBILIDAD = np.arange(0.5, 4.05, 0.25)
+
+
+@FuncFormatter
+def _formato_fecha_es(x, _pos):
+    """Ticks de fecha con meses en español (el locale del SO no es confiable)."""
+    d = mdates.num2date(x)
+    etiqueta = _MESES[d.month - 1]
+    return f"{etiqueta}\n{d.year}" if d.month == 1 else etiqueta
 
 
 def _ultimo_anio_completo(t_local):
@@ -117,9 +126,9 @@ def _calc_clima(ctx):
 
 def _dib_clima(ax, r):
     x = r["mes"]
-    ax.bar(x, r["media"], color=AZUL, alpha=0.85, label="Media")
-    ax.fill_between(x, r["p10"], r["p90"], color=AZUL, alpha=0.2,
-                    label="P10–P90 interanual")
+    ax.bar(x, r["media"], color=AZUL, alpha=0.85, label="Media", zorder=2)
+    ax.fill_between(x, r["p10"], r["p90"], color=NARANJA, alpha=0.35,
+                    label="P10–P90 interanual", zorder=3)
     ax.set_title(f"Climatología mensual de operatividad útil — {r['faena']}")
     ax.set_xlabel("Mes")
     ax.set_ylabel("Operatividad útil [%]")
@@ -271,7 +280,8 @@ def _dib_serie_anual(ax, r):
         ax.legend(fontsize=7, loc="upper right")
 
     ax.set_xlabel("Fecha (hora local)")
-    ax.xaxis.set_major_locator(MaxNLocator(nbins=8))
+    ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=4, maxticks=8))
+    ax.xaxis.set_major_formatter(_formato_fecha_es)
 
 
 # --- 6. Sensibilidad al umbral Hs ------------------------------------------
