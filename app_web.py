@@ -1,7 +1,7 @@
 """
-Tablero de Oleaje — interfaz web (pywebview).
+OperaMar — interfaz web (pywebview).
 
-Arranca la UI estilo macOS en ui/ y expone el motor Python vía api_web.Api.
+Arranca la UI en ui/ y expone el motor Python vía api_web.Api.
 """
 
 import os

@@ -40,7 +40,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
 - **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01; QA Claude Code 2026-07-02)
-- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
+- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — HECHO (Cursor, 2026-07-02)
 
 ## Entorno
 
@@ -49,6 +49,29 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-02 · F5: cierre — README, lanzadores, demo, empaquetado (Cursor)
+*Qué/por qué:* cierre de producto según PLAN.md §6 F5. README.md para usuario final
+(instalación con `iniciar_windows.bat`, credenciales CDS, wizard 5 pasos, formatos,
+esquema `salidas/<stem>/<faena_slug>/`, metodología y disclaimer de umbrales).
+Lanzadores: `iniciar_windows.bat` (OperaMar, Python 3.10+), `crear_acceso_directo.ps1`
+→ `OperaMar.lnk`, `Crear OperaMar.bat`, `empaquetar_entrega.ps1/.bat` →
+`dist/OperaMar_entrega_YYYYMMDD.zip`. Limpieza CSS: reglas `.card.modelar/procesar/ver`,
+variables `--mac-teal/purple/orange` y bloques SWAN muertos (borde/batimetría/checklist).
+Demo portafolio con `generar_demo.py`: dragado TSHD + buceo, tablero + Excel + CSV +
+informe (autor Javier Tarrazón, proyecto Bahía de San Vicente / Coronel).
+*Archivos:* `README.md`, `iniciar_windows.bat`, `crear_acceso_directo.ps1`,
+`Crear OperaMar.bat`, `empaquetar_entrega.ps1`, `empaquetar_entrega.bat`,
+`generar_demo.py`, `ui/styles.css`, `app_web.py`, `HANDOFF.md`.
+*Notas:* `pytest -q`: 49 tests en verde. Demo **provisional** (serie corta del Tablero;
+caché 40 años -36.97/-73.16 aún no listo). Regenerar demo completa cuando exista:
+```text
+python generar_demo.py
+```
+(esperado: `salidas/ERA5_-36p9700_-73p1600_19850101_20241231_serie/era5_serie.nc`).
+Salidas demo en `salidas/era5_serie/dragado_tshd/` y
+`salidas/era5_serie/buceo_trabajos_submarinos/`. Zip de entrega verificado en
+`dist/OperaMar_entrega_20260702.zip`. F5 CERRADA.
 
 ### 2026-07-02 · QA F4: aprobado con un fix menor (Claude Code)
 *Qué/por qué:* revisión completa de F4. Verificado: nombres de endpoints

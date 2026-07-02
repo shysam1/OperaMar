@@ -3,19 +3,19 @@ setlocal EnableExtensions
 chcp 65001 >nul 2>&1
 
 rem =============================================================================
-rem Tablero de Oleaje — lanzador automatico para Windows
+rem OperaMar — lanzador automatico para Windows
 rem =============================================================================
-rem Uso: doble clic en este archivo (o en el acceso directo "Tablero de Oleaje.lnk")
+rem Uso: doble clic en este archivo (o en el acceso directo OperaMar.lnk)
 rem
 rem El script:
 rem   1. Se coloca en la carpeta del proyecto.
-rem   2. Busca Python 3.11 o superior.
+rem   2. Busca Python 3.10 o superior.
 rem   3. Crea un entorno virtual (.venv) si aun no existe.
 rem   4. Instala o actualiza dependencias desde requirements.txt.
 rem   5. Arranca la aplicacion (app_web.py --gui).
 rem
-rem Requisito: Python 3.11+ y, para la ventana web, WebView2 Runtime (Edge).
-rem Ver GUIAS DE USO\GUIA DE USO WINDOWS.txt si falta algo.
+rem Requisito: Python 3.10+ y WebView2 Runtime (Edge en Windows 10/11).
+rem Ver README.md si falta algo.
 rem =============================================================================
 
 cd /d "%~dp0"
@@ -23,7 +23,6 @@ cd /d "%~dp0"
 set "PY="
 set "PY_ARGS="
 
-rem Preferir el launcher oficial de Python en Windows (py -3)
 where py >nul 2>&1
 if not errorlevel 1 (
   for /f "delims=" %%V in ('py -3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2^>nul') do set "PY_VER=%%V"
@@ -44,7 +43,7 @@ if not errorlevel 1 (
 echo.
 echo ERROR: No se encontro Python 3.
 echo.
-echo Instala Python 3.11 o superior desde:
+echo Instala Python 3.10 o superior desde:
 echo   https://www.python.org/downloads/
 echo.
 echo En el instalador, marca "Add python.exe to PATH".
@@ -58,12 +57,12 @@ for /f "delims=" %%M in ('%PY% %PY_ARGS% -c "import sys; print(sys.version_info.
 for /f "delims=" %%N in ('%PY% %PY_ARGS% -c "import sys; print(sys.version_info.minor)" 2^>nul') do set "PY_MINOR=%%N"
 if not defined PY_MAJOR goto :version_mala
 if %PY_MAJOR% LSS 3 goto :version_mala
-if %PY_MAJOR% EQU 3 if %PY_MINOR% LSS 11 goto :version_mala
+if %PY_MAJOR% EQU 3 if %PY_MINOR% LSS 10 goto :version_mala
 goto :version_ok
 
 :version_mala
 echo.
-echo ERROR: Se requiere Python 3.11 o superior.
+echo ERROR: Se requiere Python 3.10 o superior.
 for /f "delims=" %%V in ('%PY% %PY_ARGS% --version 2^>nul') do echo Detectado: %%V
 echo.
 pause
@@ -92,14 +91,14 @@ python -m pip install --upgrade pip -q
 python -m pip install -r requirements.txt -q
 if errorlevel 1 (
   echo.
-  echo ERROR al instalar dependencias. Revisa GUIAS DE USO\GUIA DE USO WINDOWS.txt
+  echo ERROR al instalar dependencias. Revisa README.md
   echo o ejecuta manualmente: pip install -r requirements.txt
   echo.
   pause
   exit /b 1
 )
 
-echo Iniciando Tablero de Oleaje...
+echo Iniciando OperaMar...
 python app_web.py --gui
 if errorlevel 1 (
   echo.
