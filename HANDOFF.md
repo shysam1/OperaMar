@@ -35,8 +35,8 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 
 ## Estado por fase (ver PLAN.md)
 
-- **F0 Scaffold** — EN CURSO (Claude Code)
-- **F1 Motor de ventanas + tests** — pendiente (Claude Code)
+- **F0 Scaffold** — HECHO (Claude Code, 2026-07-01)
+- **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
 - **F2 Productos/figuras** — pendiente (Cursor)
 - **F3 Export Excel + informe docx** — pendiente (Cursor Excel / Claude informe)
 - **F4 UI wizard OperaMar** — pendiente (Cursor)
@@ -49,6 +49,22 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-01 · F1: motor de ventanas + faenas + tests (Claude Code)
+*Qué/por qué:* implementado el corazón del producto según PLAN.md §4.2–4.3:
+`faenas.py` (dataclass Faena + catálogo de 6 faenas referenciales editables) y
+`ventanas.py` (viento u10/v10 → Vel_v/Dir_v, hora local America/Santiago,
+máscara operable con NaN⇒no operable, rachas cortadas en huecos temporales,
+ventanas válidas ≥ mínimo, matrices mes×año bruta/útil/faltante, climatología
+con P10–P90, esperas, diagnóstico de restricciones, curva de sensibilidad Hs).
+*Archivos:* `faenas.py`, `ventanas.py`, `test_ventanas.py`.
+*Notas:* 15 tests con verdades a mano (DST verano/invierno, sector que cruza
+norte, racha==mínimo, NaN, hueco temporal, mes cruzado). Verificado sobre serie
+ERA5 real del Tablero (punto -35.58/-72.66, 1 año, resultó 3-horaria y el paso
+adaptativo la manejó sin cambios): dragado TSHD 94% bruta con invierno peor que
+verano; buceo diurno bloquea exactamente 50% por noche y espera mediana 12 h.
+Para F2: `estadisticas_operatividad()` devuelve todos los insumos de las 7
+figuras (ver docstring); `sensibilidad_hs()` alimenta la figura 6.
 
 ### 2026-07-01 · F0: scaffold del proyecto (Claude Code)
 *Qué/por qué:* creación del repo OperaMar según PLAN.md. Copia de módulos del
