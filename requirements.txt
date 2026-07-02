@@ -1,0 +1,17 @@
+# OperaMar — dependencias Python
+# Instalar: pip install -r requirements.txt
+
+numpy>=1.26,<3
+pandas>=2.0,<3
+scipy>=1.11,<2
+xarray>=2024.1
+netCDF4>=1.6.5
+matplotlib>=3.8,<4
+cdsapi>=0.7.0
+pywebview>=5.0
+pillow>=10.0
+openpyxl>=3.1
+python-docx>=1.1
+
+# Desarrollo / tests (no necesario para usar la app):
+#   pip install pytest>=8.0

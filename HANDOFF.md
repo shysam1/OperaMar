@@ -1,0 +1,59 @@
+# HANDOFF — OperaMar
+
+Bitácora compartida entre agentes (Cursor + Claude Code). **Leer al empezar,
+actualizar al cerrar cambios relevantes.** El plan de desarrollo completo (fases
+F0–F5, especificación del motor y convenciones) está en `PLAN.md`.
+
+## Qué es OperaMar
+
+App de escritorio (GUI web pywebview) que estima **operatividad y ventanas de
+trabajo marítimas** desde 40 años de reanálisis ERA5 (oleaje + viento):
+umbrales por faena → % operatividad mes×año, ventanas válidas, tiempos de
+espera → dashboard + Excel/CSV + informe .docx.
+
+## Origen del código
+
+Los módulos base fueron **copiados del Tablero Oleaje** (repo hermano en
+`Herramientas computacionales/Tablero Oleaje/`, commit `c28af27`, rama
+`cursor/setup-dev-environment-4f30`, 2026-07-01) y podados. OperaMar **no
+importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
+(p. ej. `io_era5.py`), portar el fix a mano.
+
+| Copiado | Poda aplicada |
+|---|---|
+| `io_era5.py` | Sin espectro 2D; `descargar_serie` con `incluir_viento=True` por defecto |
+| `io_oleaje.py` | + atributos `u10`, `v10`, `Vel_v`, `Dir_v` |
+| `validacion.py` | + chequeo `Vel_v` en 0–60 m/s |
+| `motor_web.py` | Sin SWAN/mallas/batimetría/espectro; `_imagen_a_base64` inlineado (antes en `previews.py`) |
+| `api_web.py` | Sin SWAN; los endpoints SWAN quedaron como **stubs** ("no disponible") porque la UI heredada aún los referencia — se eliminan en F4 |
+| `productos.py` | Sin partición sea/swell (no se copió `productos_particion.py`) |
+| `tablero_oleaje.py`, `borde_oleaje.py`, `prioridad.py` | Sin cambios |
+| `config.py`, `rutas.py`, `seguridad.py`, `sistema.py` | Sin cambios |
+| `app_web.py` | Branding (título de ventana OperaMar) |
+| `ui/` | **Sin podar aún**: conserva los 3 wizards del Tablero. La poda + wizard de ventanas es la fase F4 (Cursor) |
+| `requirements.txt` | − `pyproj`, `scikit-image` · + `openpyxl`, `python-docx` |
+
+## Estado por fase (ver PLAN.md)
+
+- **F0 Scaffold** — EN CURSO (Claude Code)
+- **F1 Motor de ventanas + tests** — pendiente (Claude Code)
+- **F2 Productos/figuras** — pendiente (Cursor)
+- **F3 Export Excel + informe docx** — pendiente (Cursor Excel / Claude informe)
+- **F4 UI wizard OperaMar** — pendiente (Cursor)
+- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
+
+## Entorno
+
+Python 3.10+ (probado 3.13 en el Tablero). `pip install -r requirements.txt`.
+Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
+Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
+
+## Registro de cambios
+
+### 2026-07-01 · F0: scaffold del proyecto (Claude Code)
+*Qué/por qué:* creación del repo OperaMar según PLAN.md. Copia de módulos del
+Tablero Oleaje (commit c28af27) con las podas de la tabla de arriba; PLAN.md,
+CLAUDE.md, reglas Cursor y requirements propios.
+*Archivos:* todos los del árbol inicial.
+*Notas:* la UI todavía es la del Tablero (3 wizards); el wizard "Analizar" y la
+descarga ERA5 funcionan, los de SWAN muestran "no disponible". F4 la reemplaza.
