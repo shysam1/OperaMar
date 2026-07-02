@@ -40,7 +40,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
 - **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01; QA Claude Code 2026-07-02)
-- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — HECHO (Cursor, 2026-07-02)
+- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — HECHO (Cursor, 2026-07-02; QA final Claude Code 2026-07-02). **PROYECTO COMPLETO**; pendiente solo regenerar la demo con el caché ERA5 de 40 años (`python generar_demo.py`).
 
 ## Entorno
 
@@ -49,6 +49,21 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-02 · QA final F5: aprobado — proyecto completo (Claude Code)
+*Qué/por qué:* QA de cierre. Verificado: README consistente con la UI (el menú
+"Credenciales ERA5" existe en index.html/views.js), zip de entrega completo y
+autocontenido (33 archivos: todos los módulos runtime + ui + lanzadores +
+README + requirements, sin .venv/salidas/tests/docs internos), **instalación
+limpia simulada**: extraído el zip en carpeta temporal, imports de todos los
+módulos OK y la app arranca y se mantiene viva sin errores. Demo provisional
+verificada (buceo: 11 archivos = 7 PNG + multipanel + xlsx + csv + docx).
+Fix menor: README decía `YYYY-MM-DD` para el nombre del zip (es `YYYYMMDD`).
+*Archivos:* `README.md`.
+*Notas:* 49 tests en verde. Las 5 fases del PLAN.md están CERRADAS. Pendiente
+único (no bloqueante): regenerar la demo con el caché ERA5 de 40 años cuando
+termine la descarga (`python generar_demo.py`). Ideas futuras anotadas en QA
+F4 (previews bajo demanda) y PLAN.md §9 (spike dataset timeseries del CDS).
 
 ### 2026-07-02 · F5: cierre — README, lanzadores, demo, empaquetado (Cursor)
 *Qué/por qué:* cierre de producto según PLAN.md §6 F5. README.md para usuario final

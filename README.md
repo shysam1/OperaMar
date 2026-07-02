@@ -95,7 +95,7 @@ Desde la carpeta del proyecto, en Windows:
 empaquetar_entrega.bat
 ```
 
-Genera `dist/OperaMar_entrega_YYYY-MM-DD.zip` sin `.venv`, `salidas`, tests ni cachés.
+Genera `dist/OperaMar_entrega_YYYYMMDD.zip` sin `.venv`, `salidas`, tests ni cachés.
 
 ## Demo de portafolio
 
