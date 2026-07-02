@@ -56,17 +56,14 @@ window.OperaMar = window.OperaMar || {};
         </div>
         <div class="features">
           <div class="feature">
-            <div class="feature-icon">🌊</div>
             <h4>Clima real de 40+ años</h4>
             <p>Descarga ERA5 (oleaje + viento) en cualquier punto del mar, o carga tu propia serie (.nc, .mat, .csv).</p>
           </div>
           <div class="feature">
-            <div class="feature-icon">⚓</div>
             <h4>Faenas con umbrales</h4>
             <p>Catálogo editable: dragado, buceo, izaje y más. Ventanas de trabajo válidas según la duración mínima de cada faena.</p>
           </div>
           <div class="feature">
-            <div class="feature-icon">📄</div>
             <h4>Entregables listos</h4>
             <p>Heatmaps de operatividad mes×año, Excel con formato, CSV horario e informe Word con un clic.</p>
           </div>
