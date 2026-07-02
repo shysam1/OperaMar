@@ -50,6 +50,19 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-02 · Publicado en GitHub (Claude Code)
+*Qué/por qué:* repo público en **https://github.com/shysam1/OperaMar** (remote
+`origin`, rama main con tracking). README con sección de capturas de la app
+(`docs/capturas/`: inicio, faenas, resultados, comparación + tablero demo) y
+topics de descubrimiento (coastal-engineering, metocean, era5…). Zip de
+entrega regenerado con los fixes QA (`dist/OperaMar_entrega_20260702.zip`).
+*Archivos:* `README.md`, `docs/capturas/*` (nuevos).
+*Notas:* desde ahora los commits pueden pushearse a origin (seguir pidiendo
+confirmación al usuario según CLAUDE.md). El usuario probó la app con una
+serie real 1979–2015 (capturas). Pendiente: demo de 40 años cuando termine la
+descarga; considerar licencia (hoy sin licencia = todos los derechos
+reservados, decisión del usuario si permite reuso).
+
 ### 2026-07-02 · Fixes de la auditoría QA (Claude Code)
 *Qué/por qué:* aplicados los hallazgos del reporte QA (ver conversación /
 commit). **A1** editar faenas, marcar/desmarcar o tocar la personalizada ahora
