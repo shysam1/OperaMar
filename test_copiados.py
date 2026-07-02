@@ -155,11 +155,23 @@ def test_revision_datos_con_nc(tmp_path):
 
 
 # ------------------------------------------------------------------ api_web
-def test_api_web_stubs_swan():
+def test_api_web_endpoints_ventanas(tmp_path):
     webview = pytest.importorskip("webview")  # noqa: F841
+    import json
     import api_web
+    import motor_web
+    from faenas import CATALOGO
+
+    ds = _dataset_sintetico(n_horas=24 * 14)
+    ruta = tmp_path / "serie.nc"
+    import io_oleaje
+    io_oleaje.guardar_netcdf(ds, ruta)
+    ds.close()
 
     api = api_web.Api()
-    assert api.escribir_y_correr_swan("{}", "caso")["ok"] is False
-    assert api.info_carpeta_swan("x")["ok"] is False
-    assert api.listar_plantillas_malla()["plantillas"] == []
+    assert api.listar_faenas()["ok"] is True
+    assert api.revision_datos_ventanas(str(ruta))["ok"] is True
+    faena = CATALOGO[0].a_dict()
+    motor_web.analizar_faenas(str(ruta), [faena])
+    assert api.exportar_excel_ventanas(str(ruta), json.dumps(faena))["ok"] is True
+    assert not hasattr(api, "calcular_malla")

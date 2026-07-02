@@ -365,3 +365,139 @@ def cargar_sesion_wizard():
 
 def limpiar_sesion_wizard():
     config.guardar("wizard_sesion", None)
+
+
+# ---------------------------------------------------------- ventanas (F4 UI)
+def listar_faenas():
+    """Catálogo de faenas referenciales para la UI."""
+    from faenas import listar_catalogo
+    return {"faenas": listar_catalogo()}
+
+
+def revision_datos_ventanas(ruta):
+    """
+    Revisión de datos para el wizard OperaMar: exige Hs y pasos temporales.
+    Reutiliza validación física y reporte de revision_datos().
+    """
+    res = revision_datos(ruta)
+    tiene_hs = "Hs" in (res.get("variables") or [])
+    n = int(res.get("n_pasos") or 0)
+    res["ok"] = tiene_hs and n > 0
+    if not res["ok"]:
+        if not tiene_hs:
+            res["motivo"] = "La serie debe incluir la variable Hs."
+        elif n == 0:
+            res["motivo"] = "La serie no tiene pasos de tiempo."
+    return res
+
+
+def _faena_y_stats(ruta, faena_dict):
+    """Carga serie + estadísticas para una faena (sin cerrar el Dataset)."""
+    from faenas import desde_dict
+    import ventanas
+
+    p = _ruta_usuario(ruta, "Archivo de datos", debe_existir=True)
+    faena = desde_dict(faena_dict)
+    ds = io_oleaje.cargar(p)
+    stats = ventanas.estadisticas_operatividad(ds, faena)
+    return p, faena, ds, stats
+
+
+def analizar_faenas(ruta, faenas_list, log_fn=None):
+    """
+    Ejecuta estadísticas + tablero de figuras por cada faena seleccionada.
+    Devuelve KPIs, rutas de PNG y vistas previas en base64.
+    """
+    from faenas import desde_dict
+    import tablero_ventanas
+
+    if not faenas_list:
+        raise ValueError("Selecciona al menos una faena.")
+    p = _ruta_usuario(ruta, "Archivo de datos", debe_existir=True)
+    resultados = {}
+    total = len(faenas_list)
+    for i, raw in enumerate(faenas_list):
+        faena = desde_dict(raw) if isinstance(raw, dict) else raw
+        if log_fn:
+            log_fn(f"Analizando faena {i + 1}/{total}: {faena.nombre}")
+        tab = tablero_ventanas.generar_tablero(str(p), faena=faena)
+        previews = {}
+        mp = _imagen_a_base64(tab["multipanel"])
+        if mp:
+            previews["multipanel"] = mp
+        individuales = {}
+        for nombre, ruta_png in tab["individuales"].items():
+            ruta_png = str(ruta_png)
+            individuales[nombre] = ruta_png
+            prev = _imagen_a_base64(ruta_png)
+            if prev:
+                previews[nombre] = prev
+        resultados[faena.nombre] = {
+            "faena": faena.a_dict(),
+            "kpi": tab["kpi"],
+            "destino": str(tab["destino"]),
+            "multipanel": str(tab["multipanel"]),
+            "individuales": individuales,
+            "previews": previews,
+            "disponibles": tab.get("disponibles", []),
+        }
+    return {"ruta_datos": str(p), "resultados": resultados}
+
+
+def exportar_excel_ventanas(ruta, faena_dict, ruta_salida=None):
+    """Libro xlsx de operatividad para una faena."""
+    import export_excel
+    import tablero_ventanas
+
+    p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
+    try:
+        dest = (Path(ruta_salida) if ruta_salida else
+                tablero_ventanas._destino_salidas(p, faena) / "operatividad.xlsx")
+        export_excel.exportar_excel(stats, dest)
+        registrar_producto(str(dest), "excel_operamar")
+        return {"ruta": str(dest)}
+    finally:
+        ds.close()
+
+
+def exportar_csv_serie(ruta, faena_dict, ruta_salida=None):
+    """CSV horario con flag operable."""
+    import export_excel
+    import tablero_ventanas
+
+    p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
+    try:
+        dest = (Path(ruta_salida) if ruta_salida else
+                tablero_ventanas._destino_salidas(p, faena) / "serie_horaria.csv")
+        export_excel.exportar_csv(ds, stats, dest)
+        return {"ruta": str(dest)}
+    finally:
+        ds.close()
+
+
+def exportar_informe_ventanas(ruta, faena_dict, proyecto="", autor="",
+                                ruta_salida=None):
+    """Informe .docx con figuras ya generadas en la carpeta de la faena."""
+    from informe_operamar import generar_informe
+    import tablero_ventanas
+
+    p, faena, ds, stats = _faena_y_stats(ruta, faena_dict)
+    try:
+        dest = tablero_ventanas._destino_salidas(p, faena)
+        figuras = {}
+        for nombre, stem in tablero_ventanas._nombres_archivo().items():
+            png = dest / f"{stem}.png"
+            if png.is_file():
+                figuras[nombre] = png
+        slug = tablero_ventanas._slug(faena.nombre)
+        out = Path(ruta_salida) if ruta_salida else dest / f"informe_{slug}.docx"
+        val = validacion.validar(ds)
+        ruta_doc = generar_informe(
+            stats, out, figuras=figuras,
+            proyecto=proyecto or "", autor=autor or "",
+            validacion_items=val,
+        )
+        registrar_producto(str(ruta_doc), "informe_operamar")
+        return {"ruta": str(ruta_doc)}
+    finally:
+        ds.close()

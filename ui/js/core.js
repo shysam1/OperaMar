@@ -1,70 +1,45 @@
-/* Núcleo compartido — API, estado, eventos, utilidades */
-window.Tablero = window.Tablero || {};
+/* Núcleo compartido — API, estado, eventos, utilidades (OperaMar) */
+window.OperaMar = window.OperaMar || {};
 
 (() => {
-  const T = window.Tablero;
+  const O = window.OperaMar;
 
-  T.ICONS = {
-    analizar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>`,
-    modelar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 15c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M2 19c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>`,
-    ver: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>`,
-    procesar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="8 5 19 12 8 19 8 5"/></svg>`,
+  O.ICONS = {
+    ventanas: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M8 4v4"/></svg>`,
   };
 
-  T.WIZARDS = {
-    analizar: {
-      titulo: "Analizar oleaje en un punto",
-      ayuda: "Carga tu serie o descárgala de ERA5. Dir es convención náutica (de dónde viene el oleaje).",
+  O.WIZARDS = {
+    ventanas: {
+      titulo: "Análisis de ventanas operacionales",
+      ayuda: "Estima operatividad y ventanas de trabajo marítimo desde oleaje y viento (ERA5 o archivo local). Direcciones de procedencia; hora local Chile.",
       pasos: [
-        { id: "origen", titulo: "Origen", ayuda: "Archivo local o descarga ERA5 por coordenada. Para Gumbel y climatología hacen falta ≥2 años (730 días)." },
-        { id: "revision", titulo: "Revisión", ayuda: "Chequeos físicos automáticos y productos disponibles según la duración de los datos." },
-        { id: "tablero", titulo: "Tablero", ayuda: "Genera el PNG multipanel. Los paneles omitidos se anotan al pie de la figura." },
-      ],
-    },
-    modelar: {
-      titulo: "Modelar propagación con SWAN",
-      ayuda: "Dominio UTM desde lat/lon. SWAN necesita un .bot (profundidad por nodo). Dir de borde: convención náutica.",
-      pasos: [
-        { id: "malla", titulo: "Malla", ayuda: "Define el dominio grande y la carpeta del caso. Usa una plantilla o ajusta lat/lon/tamaño/celda." },
-        { id: "nido", titulo: "Nido", ayuda: "Opcional: dominio fino dentro del grande. Debe quedar contenido y con celda más fina." },
-        { id: "bati", titulo: "Batimetría", ayuda: "Genera el .bot desde ETOPO (~2 km) o raster/.bot propio. Revisa % tierra antes de avanzar." },
-        { id: "borde", titulo: "Borde", ayuda: "Se rellena solo desde ERA5 (centro de la malla) si ya descargaste esa serie; si no, un clic descarga y deriva. Modo auto: oleaje reinante." },
-        { id: "correr", titulo: "Correr", ayuda: "Genera .swn y ejecuta SWAN. Si falla, abre la carpeta y revisa .prt/.erf." },
-        { id: "mapas", titulo: "Mapas", ayuda: "Tablero de mapas Hs/Tp/Dir/Setup desde la corrida." },
-      ],
-    },
-    ver: {
-      titulo: "Ver corrida SWAN",
-      ayuda: "Autodetecta estacionaria (mapas) o no estacionaria (video multipanel sincronizado).",
-      pasos: [
-        { id: "carpeta", titulo: "Carpeta", ayuda: "Carpeta con .swn y salidas BLOCK o .mat temporales." },
-        { id: "tipo", titulo: "Tipo", ayuda: "Offset UTM del nodo (0,0) del dominio grande; se infiere del caso si existe meta." },
-        { id: "generar", titulo: "Generar", ayuda: "Mapas PNG o video MP4/GIF según el tipo detectado." },
+        { id: "datos", titulo: "Datos", ayuda: "Descarga ERA5 (viento incluido) o carga un archivo .nc/.mat/.csv. Períodos largos pueden tardar horas; el caché permite reanudar." },
+        { id: "revision", titulo: "Revisión", ayuda: "Chequeos físicos automáticos y variables presentes. Se requiere Hs como mínimo." },
+        { id: "faenas", titulo: "Faenas", ayuda: "Elige una o más faenas del catálogo o define una personalizada. Los umbrales son referenciales y editables." },
+        { id: "resultados", titulo: "Resultados", ayuda: "KPIs, heatmap de operatividad y figuras por faena. Si hay varias faenas, compara en la tabla." },
+        { id: "exportar", titulo: "Exportar", ayuda: "Excel, CSV horario, informe .docx y carpeta de figuras PNG." },
       ],
     },
   };
 
-  T.state = {
+  O.state = {
     vista: "inicio",
     wizard: null,
     step: 0,
     ctx: {},
     busy: false,
     log: "",
-    tableroGenerado: false,
-    productoGenerado: false,
-    swanCorrido: false,
-    swanOk: false,
+    analisisHecho: false,
     prefs: {},
   };
 
-  T.main = () => document.getElementById("main");
-  T.windowEl = () => document.getElementById("window");
+  O.main = () => document.getElementById("main");
+  O.windowEl = () => document.getElementById("window");
 
-  T.api = () => window.pywebview?.api;
+  O.api = () => window.pywebview?.api;
 
-  T.py = async (fn, ...args) => {
-    const a = T.api();
+  O.py = async (fn, ...args) => {
+    const a = O.api();
     if (!a || typeof a[fn] !== "function") {
       console.warn("API no disponible:", fn);
       return null;
@@ -78,22 +53,22 @@ window.Tablero = window.Tablero || {};
   window.dispatchPyEvent = function (payload) {
     const { event, data } = payload;
     if (event === "log") {
-      T.appendLog(data.msg);
+      O.appendLog(data.msg);
       if (data.msg && /Tramo \d+\/\d+/i.test(data.msg)) {
-        T.setStatus(data.msg.trim(), "proc");
+        O.setStatus(data.msg.trim(), "proc");
       }
       Object.values(taskRenewals).forEach((arm) => arm());
     }
-    if (event === "progress") T.setProgress(data.i, data.n);
-    if (event === "task_start") T.setBusy(true, true);
+    if (event === "progress") O.setProgress(data.i, data.n);
+    if (event === "task_start") O.setBusy(true, true);
     if (event === "task_done") {
-      T.setBusy(false);
+      O.setBusy(false);
       const w = taskWaiters[data.id];
       if (w) { w(data); delete taskWaiters[data.id]; delete taskRenewals[data.id]; }
     }
   };
 
-  T.waitTask = (id, timeoutMs = 600000, opts = {}) => {
+  O.waitTask = (id, timeoutMs = 600000, opts = {}) => {
     const renewOnActivity = Boolean(opts.renewOnActivity);
     const msgTimeout = opts.timeoutMessage || "Tiempo de espera agotado.";
     return new Promise((resolve) => {
@@ -104,7 +79,7 @@ window.Tablero = window.Tablero || {};
           if (taskWaiters[id]) {
             delete taskWaiters[id];
             delete taskRenewals[id];
-            T.setBusy(false);
+            O.setBusy(false);
             resolve({ ok: false, error: msgTimeout });
           }
         }, timeoutMs);
@@ -119,17 +94,24 @@ window.Tablero = window.Tablero || {};
     });
   };
 
-  T.diasEntre = (inicio, fin) => {
+  O.diasEntre = (inicio, fin) => {
     const t0 = Date.parse(String(inicio).trim());
     const t1 = Date.parse(String(fin).trim());
     if (Number.isNaN(t0) || Number.isNaN(t1) || t1 < t0) return 1;
     return Math.max(1, Math.round((t1 - t0) / 86400000) + 1);
   };
 
-  setInterval(() => { T.py("poll_eventos").catch(() => {}); }, 150);
+  O.defaultEra5Fin = () => {
+    const y = new Date().getFullYear() - 1;
+    return `${y}-12-31`;
+  };
 
-  T.setBusy = (on, indeterminate = false) => {
-    T.state.busy = on;
+  O.defaultEra5Inicio = () => "1985-01-01";
+
+  setInterval(() => { O.py("poll_eventos").catch(() => {}); }, 150);
+
+  O.setBusy = (on, indeterminate = false) => {
+    O.state.busy = on;
     const bar = document.querySelector(".progress-wrap");
     const inner = document.querySelector(".progress-bar");
     if (!bar) return;
@@ -141,7 +123,7 @@ window.Tablero = window.Tablero || {};
     document.querySelectorAll(".btn.primary").forEach((b) => { b.disabled = on; });
   };
 
-  T.setProgress = (i, n) => {
+  O.setProgress = (i, n) => {
     const bar = document.querySelector(".progress-wrap");
     const inner = document.querySelector(".progress-bar");
     if (!bar || !inner) return;
@@ -150,31 +132,36 @@ window.Tablero = window.Tablero || {};
     inner.style.width = `${Math.round(((i + 1) / n) * 100)}%`;
   };
 
-  T.setStatus = (text, kind = "listo") => {
+  O.setStatus = (text, kind = "listo") => {
     const el = document.querySelector(".status-bar");
     if (!el) return;
     el.textContent = text;
     el.className = "status-bar" + (kind === "proc" ? " processing" : kind === "err" ? " error" : "");
   };
 
-  T.appendLog = (msg) => {
-    T.state.log += msg + (msg.endsWith("\n") ? "" : "\n");
+  O.appendLog = (msg) => {
+    O.state.log += msg + (msg.endsWith("\n") ? "" : "\n");
     const pre = document.querySelector(".log-pre");
     if (pre) {
-      pre.textContent = T.state.log;
+      pre.textContent = O.state.log;
       pre.scrollTop = pre.scrollHeight;
     }
   };
 
-  T.clearLog = () => {
-    T.state.log = "";
+  O.clearLog = () => {
+    O.state.log = "";
     const pre = document.querySelector(".log-pre");
     if (pre) pre.textContent = "";
   };
 
-  T.esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  O.esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-  T.renderStepper = (pasos, step) => pasos.map((p, i) => {
+  O.fmtNum = (v, dec = 1) => {
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    return Number(v).toFixed(dec);
+  };
+
+  O.renderStepper = (pasos, step) => pasos.map((p, i) => {
     const cls = i < step ? "done" : i === step ? "active" : "";
     const line = i < pasos.length - 1
       ? `<div class="step-line ${i < step ? "done" : ""}"></div>` : "";
@@ -182,13 +169,13 @@ window.Tablero = window.Tablero || {};
     const num = i < step ? "✓" : i + 1;
     return `<div class="step-item ${cls}"><div class="step-node">
       <div class="step-circle">${num}</div>
-      <div class="step-label">${T.esc(label)}</div>
+      <div class="step-label">${O.esc(label)}</div>
     </div></div>${line}`;
   }).join("");
 
-  T.showLog = () => document.getElementById("log-panel")?.classList.remove("hidden");
+  O.showLog = () => document.getElementById("log-panel")?.classList.remove("hidden");
 
-  T.showPreview = (containerId, imgData, ruta) => {
+  O.showPreview = (containerId, imgData, ruta) => {
     const box = document.getElementById(containerId);
     if (!box) return;
     if (!imgData) { box.innerHTML = ""; box.classList.add("hidden"); return; }
@@ -197,62 +184,43 @@ window.Tablero = window.Tablero || {};
       <div class="preview-panel">
         <img src="${imgData}" alt="Vista previa" class="preview-img"/>
         <div class="preview-actions">
-          <button type="button" class="btn secondary btn-sm" data-open="${T.esc(ruta)}">Abrir archivo</button>
-          <button type="button" class="btn secondary btn-sm" data-folder="${T.esc(ruta)}">Abrir carpeta</button>
+          <button type="button" class="btn secondary btn-sm" data-open="${O.esc(ruta)}">Abrir archivo</button>
+          <button type="button" class="btn secondary btn-sm" data-folder="${O.esc(ruta)}">Abrir carpeta</button>
         </div>
       </div>`;
     box.querySelector("[data-open]")?.addEventListener("click", (ev) => {
-      T.py("abrir_archivo", ev.target.dataset.open);
+      O.py("abrir_archivo", ev.target.dataset.open);
     });
     box.querySelector("[data-folder]")?.addEventListener("click", (ev) => {
-      T.py("abrir_en_explorador", ev.target.dataset.folder);
+      O.py("abrir_en_explorador", ev.target.dataset.folder);
     });
   };
 
-  T.guardarPrefs = async () => {
-    await T.py("guardar_preferencias", JSON.stringify(T.state.prefs));
+  O.guardarPrefs = async () => {
+    await O.py("guardar_preferencias", JSON.stringify(O.state.prefs));
   };
 
-  T.cargarPrefs = async () => {
-    const res = await T.py("obtener_preferencias");
-    if (res?.prefs) T.state.prefs = res.prefs;
+  O.cargarPrefs = async () => {
+    const res = await O.py("obtener_preferencias");
+    if (res?.prefs) O.state.prefs = res.prefs;
   };
 
-  T.persistirSesion = () => {
-    if (!T.state.wizard) return;
-    T.py("guardar_sesion_wizard", T.state.wizard, T.state.step, JSON.stringify(T.state.ctx));
+  O.persistirSesion = () => {
+    if (!O.state.wizard) return;
+    O.py("guardar_sesion_wizard", O.state.wizard, O.state.step, JSON.stringify(O.state.ctx));
   };
 
-  T.updateNav = () => {
+  O.updateNav = () => {
     document.querySelectorAll(".nav-item").forEach((n) => {
       n.classList.toggle("active",
-        (n.dataset.nav === "inicio" && T.state.vista === "inicio") ||
-        (n.dataset.nav === "avanzado" && T.state.vista === "avanzado") ||
-        (n.dataset.nav === "credenciales" && T.state.vista === "credenciales") ||
-        (n.dataset.nav === "cache" && T.state.vista === "cache") ||
-        (n.dataset.nav === "acerca" && T.state.vista === "acerca"));
+        (n.dataset.nav === "inicio" && (O.state.vista === "inicio" || O.state.vista === "wizard")) ||
+        (n.dataset.nav === "credenciales" && O.state.vista === "credenciales") ||
+        (n.dataset.nav === "cache" && O.state.vista === "cache") ||
+        (n.dataset.nav === "acerca" && O.state.vista === "acerca"));
     });
   };
 
-  T.askBordeCondicion = () => new Promise((resolve) => {
-    const dlg = document.getElementById("dlg-borde");
-    let cancelled = false;
-    document.getElementById("borde-cancel").onclick = () => {
-      cancelled = true;
-      dlg.close();
-      resolve(null);
-    };
-    dlg.onclose = () => {
-      if (cancelled) return;
-      resolve({
-        modo: dlg.querySelector('input[name="modo"]:checked')?.value,
-        tr: document.getElementById("borde-tr").value,
-      });
-    };
-    dlg.showModal();
-  });
-
-  T.askConfirm = (text) => new Promise((resolve) => {
+  O.askConfirm = (text) => new Promise((resolve) => {
     const dlg = document.getElementById("dlg-confirm");
     let no = false;
     document.getElementById("confirm-text").textContent = text;
@@ -265,15 +233,15 @@ window.Tablero = window.Tablero || {};
     dlg.showModal();
   });
 
-  T.renderWizardShell = () => {
-    const w = T.WIZARDS[T.state.wizard];
-    const paso = w.pasos[T.state.step];
-    T.setStatus("Listo.");
-    T.main().innerHTML = `
-      <h2 class="hero-title" style="font-size:22px">${T.esc(w.titulo)}</h2>
-      <p class="hint wizard-ayuda">${T.esc(paso.ayuda || w.ayuda || "")}</p>
-      <div class="stepper">${T.renderStepper(w.pasos, T.state.step)}</div>
-      <p class="hint">Paso ${T.state.step + 1} de ${w.pasos.length}: ${T.esc(paso.titulo)}</p>
+  O.renderWizardShell = () => {
+    const w = O.WIZARDS[O.state.wizard];
+    const paso = w.pasos[O.state.step];
+    O.setStatus("Listo.");
+    O.main().innerHTML = `
+      <h2 class="hero-title" style="font-size:22px">${O.esc(w.titulo)}</h2>
+      <p class="hint wizard-ayuda">${O.esc(paso.ayuda || w.ayuda || "")}</p>
+      <div class="stepper">${O.renderStepper(w.pasos, O.state.step)}</div>
+      <p class="hint">Paso ${O.state.step + 1} de ${w.pasos.length}: ${O.esc(paso.titulo)}</p>
       <div class="inline-error hidden" id="inline-error"></div>
       <div class="progress-wrap"><div class="progress-bar"></div></div>
       <div class="status-bar">Listo.</div>
@@ -283,57 +251,54 @@ window.Tablero = window.Tablero || {};
       <div class="wizard-foot">
         <button type="button" class="btn secondary" id="wiz-home">← Inicio</button>
         <div class="wizard-foot-right">
-          <button type="button" class="btn secondary" id="wiz-back" ${T.state.step === 0 ? "disabled" : ""}>Atrás</button>
-          <button type="button" class="btn primary" id="wiz-next">${T.state.step === w.pasos.length - 1 ? "Finalizar" : "Siguiente →"}</button>
+          <button type="button" class="btn secondary" id="wiz-back" ${O.state.step === 0 ? "disabled" : ""}>Atrás</button>
+          <button type="button" class="btn primary" id="wiz-next">${O.state.step === w.pasos.length - 1 ? "Finalizar" : "Siguiente →"}</button>
         </div>
       </div>`;
     document.getElementById("wiz-home").onclick = () => {
-      T.py("limpiar_sesion_wizard");
-      T.views.renderInicio();
+      O.py("limpiar_sesion_wizard");
+      O.views.renderInicio();
     };
-    document.getElementById("wiz-back").onclick = () => {
-      T.wizard.collectStep();
-      T.state.step--;
-      T.renderWizard();
+    document.getElementById("wiz-back").onclick = async () => {
+      O.wizard.collectStep();
+      O.state.step--;
+      await O.renderWizard();
     };
-    document.getElementById("wiz-next").onclick = () => T.wizard.next();
+    document.getElementById("wiz-next").onclick = () => O.wizard.next();
   };
 
-  T.renderWizard = () => {
-    T.state.vista = "wizard";
-    T.updateNav();
-    T.renderWizardShell();
-    const paso = T.WIZARDS[T.state.wizard].pasos[T.state.step];
-    if (T.state.wizard === "analizar") T.wizardAnalizar.renderStep(paso.id);
-    if (T.state.wizard === "modelar") T.wizardModelar.renderStep(paso.id);
-    if (T.state.wizard === "ver") T.wizardVer.renderStep(paso.id);
+  O.renderWizard = async () => {
+    O.state.vista = "wizard";
+    O.updateNav();
+    O.renderWizardShell();
+    const paso = O.WIZARDS[O.state.wizard].pasos[O.state.step];
+    if (O.state.wizard === "ventanas") await O.wizardVentanas.renderStep(paso.id);
   };
 
-  T.startWizard = (id, ctx = null, step = 0) => {
-    T.state.wizard = id;
-    T.state.step = step;
-    T.state.ctx = ctx || (id === "modelar" ? { dominios: [{}] } : {});
-    T.state.log = "";
-    T.state.tableroGenerado = false;
-    T.state.productoGenerado = false;
-    T.state.swanCorrido = false;
-    T.state.swanOk = false;
-    T.applyPrefsToWizard();
-    T.renderWizard();
+  O.startWizard = (id, ctx = null, step = 0) => {
+    O.state.wizard = id;
+    O.state.step = step;
+    O.state.ctx = ctx || {};
+    O.state.log = "";
+    O.state.analisisHecho = false;
+    O.applyPrefsToWizard();
+    O.renderWizard().catch(console.error);
   };
 
-  T.applyPrefsToWizard = () => {
-    const p = T.state.prefs;
-    if (T.state.wizard === "analizar" && T.state.step === 0) {
-      T.state.ctx.era5 = T.state.ctx.era5 || {};
-      if (p.era5_lat) T.state.ctx.era5.lat = p.era5_lat;
-      if (p.era5_lon) T.state.ctx.era5.lon = p.era5_lon;
-      if (p.era5_inicio) T.state.ctx.era5.inicio = p.era5_inicio;
-      if (p.era5_fin) T.state.ctx.era5.fin = p.era5_fin;
+  O.applyPrefsToWizard = () => {
+    const p = O.state.prefs;
+    if (O.state.wizard === "ventanas" && O.state.step === 0) {
+      O.state.ctx.era5 = O.state.ctx.era5 || {};
+      if (p.era5_lat) O.state.ctx.era5.lat = p.era5_lat;
+      if (p.era5_lon) O.state.ctx.era5.lon = p.era5_lon;
+      if (p.era5_inicio) O.state.ctx.era5.inicio = p.era5_inicio;
+      if (p.era5_fin) O.state.ctx.era5.fin = p.era5_fin;
+      if (p.proyecto) O.state.ctx.proyecto = p.proyecto;
+      if (p.autor) O.state.ctx.autor = p.autor;
     }
   };
 
-  T.onResize = () => {
-    T.windowEl()?.classList.toggle("narrow", window.innerWidth < 720);
+  O.onResize = () => {
+    O.windowEl()?.classList.toggle("narrow", window.innerWidth < 720);
   };
 })();

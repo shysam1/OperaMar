@@ -25,12 +25,12 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 | `io_oleaje.py` | + atributos `u10`, `v10`, `Vel_v`, `Dir_v` |
 | `validacion.py` | + chequeo `Vel_v` en 0–60 m/s |
 | `motor_web.py` | Sin SWAN/mallas/batimetría/espectro; `_imagen_a_base64` inlineado (antes en `previews.py`) |
-| `api_web.py` | Sin SWAN; los endpoints SWAN quedaron como **stubs** ("no disponible") porque la UI heredada aún los referencia — se eliminan en F4 |
+| `api_web.py` | Sin SWAN; endpoints de ventanas (listar_faenas, analizar_faenas, exportar_*) |
 | `productos.py` | Sin partición sea/swell (no se copió `productos_particion.py`) |
 | `tablero_oleaje.py`, `borde_oleaje.py`, `prioridad.py` | Sin cambios |
 | `config.py`, `rutas.py`, `seguridad.py`, `sistema.py` | Sin cambios |
 | `app_web.py` | Branding (título de ventana OperaMar) |
-| `ui/` | **Sin podar aún**: conserva los 3 wizards del Tablero. La poda + wizard de ventanas es la fase F4 (Cursor) |
+| `ui/` | Podada: wizard único `wizard-ventanas.js` (5 pasos); sin SWAN ni modo avanzado |
 | `requirements.txt` | − `pyproj`, `scikit-image` · + `openpyxl`, `python-docx` |
 
 ## Estado por fase (ver PLAN.md)
@@ -39,7 +39,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F1 Motor de ventanas + tests** — HECHO (Claude Code, 2026-07-01)
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
-- **F4 UI wizard OperaMar** — pendiente (Cursor)
+- **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01)
 - **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — pendiente (Cursor + QA Claude)
 
 ## Entorno
@@ -49,6 +49,22 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-01 · F4: UI wizard OperaMar + puente web (Cursor)
+*Qué/por qué:* reemplazada la UI heredada del Tablero por wizard único de 5 pasos
+(PLAN.md §4.1): datos ERA5/archivo, revisión, faenas, resultados con KPIs y
+figuras, exportar Excel/CSV/docx. Puente en `motor_web.py`/`api_web.py`:
+`listar_faenas`, `analizar_faenas` (tarea en hilo), `exportar_excel_ventanas`,
+`exportar_csv_serie`, `exportar_informe`. Eliminados stubs SWAN, wizards
+modelar/ver/analizar y modo avanzado. Branding OperaMar en `index.html`.
+*Archivos:* `motor_web.py`, `api_web.py`, `ui/*` (nuevo `wizard-ventanas.js`),
+`test_motor_web.py`, `test_copiados.py`.
+*Notas:* `pytest -q`: 49 tests en verde. Cadena: `analizar_faenas` →
+`generar_tablero` por faena; exports recalculan stats desde ruta+faena (sin
+duplicar lógica en los módulos F1–F3). **Decisión:** carpeta de salida sigue
+`salidas/<stem_serie>/<faena_slug>/` de `tablero_ventanas` (no el literal
+`OperaMar_<lat>_<lon>_<fechas>/` del plan); unificar nomenclatura en F5 si aplica.
+Revisión usa `revision_datos_ventanas` (exige Hs, no productos de oleaje).
 
 ### 2026-07-01 · F3 (informe docx) + QA del Excel (Claude Code)
 *Qué/por qué:* cierre de F3. QA del Excel de Cursor: APROBADO sin cambios

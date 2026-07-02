@@ -1,8 +1,8 @@
 """
-API Python expuesta a la interfaz web vía pywebview.
+API Python expuesta a la interfaz web vía pywebview (OperaMar).
 
-Copiado del Tablero Oleaje (commit c28af27) y podado: sin SWAN, sin mallas,
-sin batimetría. Los endpoints de faenas/ventanas se agregan en F4 (PLAN.md).
+Puente JS ↔ motor_web: datos ERA5, análisis de ventanas operacionales y
+exportación Excel/CSV/informe.
 """
 
 import json
@@ -15,9 +15,6 @@ import webview
 import io_era5
 import motor_web
 import sistema
-
-_NO_DISPONIBLE = {"ok": False,
-                  "error": "Función no disponible en OperaMar."}
 
 
 class Api:
@@ -56,6 +53,8 @@ class Api:
 
     def _parse_json(self, val, etiqueta="payload"):
         if isinstance(val, dict):
+            return val
+        if isinstance(val, list):
             return val
         try:
             return json.loads(val)
@@ -100,7 +99,7 @@ class Api:
         if not win:
             return None
         mapa = {
-            "oleaje": ("Datos de oleaje (*.mat;*.csv;*.nc)",),
+            "oleaje": ("Datos marítimos (*.nc;*.mat;*.csv)",),
             "serie": ("Serie (*.nc;*.mat;*.csv)",),
         }
         tipos = mapa.get(tipo, mapa["oleaje"]) + ("Todos (*.*)",)
@@ -158,6 +157,9 @@ class Api:
     def revision_datos(self, ruta):
         return motor_web.revision_datos(ruta)
 
+    def revision_datos_ventanas(self, ruta):
+        return motor_web.revision_datos_ventanas(ruta)
+
     def estado_cds_credenciales(self):
         return {"ok": True, **io_era5.estado_credenciales_cds()}
 
@@ -189,36 +191,9 @@ class Api:
 
         def trabajo():
             return motor_web.descargar_era5(
-                lat, lon, inicio, fin, con_viento=bool(viento), log_fn=log)
+                lat, lon, inicio, fin, con_viento=True, log_fn=log)
 
         return self._run_task("era5", trabajo)
-
-    def generar_tablero_oleaje(self, ruta):
-        try:
-            motor_web._ruta_usuario(ruta, "Archivo", debe_existir=True)
-        except ValueError as e:
-            return {"ok": False, "error": str(e)}
-
-        def trabajo():
-            out = motor_web.generar_tablero_oleaje(ruta, abrir=False)
-            return {"ruta": out, "preview": motor_web.preview_archivo(out)}
-
-        return self._run_task("tablero_oleaje", trabajo)
-
-    def comparar_series(self, ruta_a, ruta_b):
-        try:
-            return {"ok": True, **motor_web.comparar_series(ruta_a, ruta_b)}
-        except (ValueError, TypeError) as e:
-            return {"ok": False, "error": str(e)}
-
-    def revision_con_referencia(self, ruta, ruta_ref=""):
-        res = motor_web.revision_datos(ruta)
-        if ruta_ref:
-            try:
-                res["comparacion"] = motor_web.comparar_series(ruta, ruta_ref)
-            except ValueError as e:
-                res["comparacion"] = {"error": str(e)}
-        return res
 
     def listar_recientes(self):
         return {"ok": True, "items": motor_web.listar_recientes()}
@@ -280,114 +255,51 @@ class Api:
             return {"ok": False, "error": str(e)}
         return {"ok": True}
 
-    # ------------------------------------------------------------------ extremos
-    def derivar_borde(self, ruta_serie, modo, tr=100):
+    # ---------------------------------------------------------- ventanas (F4)
+    def listar_faenas(self):
+        return {"ok": True, **motor_web.listar_faenas()}
+
+    def analizar_faenas(self, ruta, faenas_json):
         try:
-            return {"ok": True, **motor_web.derivar_borde(ruta_serie, modo, int(tr))}
+            faenas = self._parse_json(faenas_json, "faenas")
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        if not isinstance(faenas, list) or not faenas:
+            return {"ok": False, "error": "Selecciona al menos una faena."}
+        try:
+            motor_web._ruta_usuario(ruta, "Archivo de datos", debe_existir=True)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
+        def log(msg):
+            self._emit("log", {"msg": msg})
+
+        def trabajo():
+            return motor_web.analizar_faenas(ruta, faenas, log_fn=log)
+
+        return self._run_task("analizar_faenas", trabajo)
+
+    def exportar_excel_ventanas(self, ruta, faena_json):
+        try:
+            faena = self._parse_json(faena_json, "faena")
+            return {"ok": True, **motor_web.exportar_excel_ventanas(ruta, faena)}
         except (ValueError, TypeError) as e:
             return {"ok": False, "error": str(e)}
 
-    def estado_cache_era5_borde(self, lat, lon, inicio, fin):
+    def exportar_csv_serie(self, ruta, faena_json):
         try:
-            return {"ok": True, **motor_web.estado_cache_era5_borde(
-                lat, lon, inicio, fin)}
-        except ValueError as e:
+            faena = self._parse_json(faena_json, "faena")
+            return {"ok": True, **motor_web.exportar_csv_serie(ruta, faena)}
+        except (ValueError, TypeError) as e:
             return {"ok": False, "error": str(e)}
 
-    def derivar_borde_era5(self, lat, lon, inicio, fin, modo, tr=100,
-                           descargar_si_falta=False):
-        """
-        Deriva Hs/Tp/Dir de diseño desde ERA5 en el punto. Si no hay caché y
-        descargar_si_falta, lanza tarea en background (descarga + derivación).
-        """
+    def exportar_informe(self, ruta, faena_json, proyecto="", autor=""):
         try:
-            motor_web._validar_era5(lat, lon, inicio, fin)
-        except ValueError as e:
+            faena = self._parse_json(faena_json, "faena")
+            return {"ok": True, **motor_web.exportar_informe_ventanas(
+                ruta, faena, proyecto=proyecto or "", autor=autor or "")}
+        except (ValueError, TypeError) as e:
             return {"ok": False, "error": str(e)}
-        if descargar_si_falta:
-            st = motor_web.estado_cache_era5_borde(lat, lon, inicio, fin)
-            if not st["en_cache"]:
-                if not io_era5.leer_credenciales_cds():
-                    return {"ok": False, "error": "Faltan credenciales ERA5"}
-
-                def log(msg):
-                    self._emit("log", {"msg": msg})
-
-                def trabajo():
-                    motor_web.descargar_era5(
-                        lat, lon, inicio, fin, con_viento=True, log_fn=log)
-                    return motor_web.derivar_borde_era5(
-                        lat, lon, inicio, fin, modo, int(tr))
-
-                return self._run_task("borde_era5", trabajo)
-        try:
-            return {"ok": True, **motor_web.derivar_borde_era5(
-                lat, lon, inicio, fin, modo, int(tr))}
-        except ValueError as e:
-            return {"ok": False, "error": str(e)}
-
-    # ------------------------------------------------------------------ stubs
-    # La UI heredada del Tablero aún referencia estos endpoints (wizards SWAN);
-    # se eliminan junto con esa UI en la fase F4 del PLAN.md.
-    def calcular_malla(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def preview_malla(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def preview_malla_anidada(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def preview_batimetria(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def validar_bot_malla(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def generar_batimetria(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def listar_plantillas_malla(self, *a, **k):
-        return {"ok": True, "plantillas": []}
-
-    def evaluar_resolucion_malla(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def checklist_correr_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def abrir_logs_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def validar_nido(self, *a, **k):
-        return {"errores": ["No disponible en OperaMar."], "avisos": []}
-
-    def validar_correr_swan(self, *a, **k):
-        return {"errores": ["No disponible en OperaMar."], "avisos": []}
-
-    def escribir_y_correr_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def generar_mapas_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def punto_espectral(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def info_carpeta_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def generar_producto_ver(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def despachar_avanzado(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def correr_swan_existente(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
-
-    def cancelar_swan(self, *a, **k):
-        return dict(_NO_DISPONIBLE)
 
 
 def ruta_ui():

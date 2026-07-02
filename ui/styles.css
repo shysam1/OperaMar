@@ -417,3 +417,32 @@ html, body {
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 .hidden { display: none !important; }
+
+/* OperaMar — KPIs y figuras del wizard de ventanas */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kpi-card {
+  background: #f8f9fa;
+  border: 0.5px solid var(--mac-border);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.kpi-label { display: block; font-size: 11px; color: var(--mac-muted); margin-bottom: 4px; }
+.kpi-value { display: block; font-size: 20px; font-weight: 600; color: var(--mac-text); }
+.fig-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.fig-thumb { margin: 0; text-align: center; }
+.fig-thumb img { width: 100%; border-radius: 8px; border: 0.5px solid var(--mac-border); }
+.fig-thumb figcaption { font-size: 10px; color: var(--mac-muted); margin-top: 4px; }
+.faena-checklist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.faena-check-label .hint { margin-left: 8px; font-size: 11px; }
+.checkbox-field { display: flex; align-items: center; gap: 8px; padding-top: 22px; }

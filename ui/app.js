@@ -1,43 +1,41 @@
 /* Bootstrap — navegación, atajos, arranque */
 window.addEventListener("pywebviewready", () => {
-  console.log("API lista");
-  Tablero.cargarPrefs().then(() => Tablero.views.renderInicio());
+  OperaMar.cargarPrefs().then(() => OperaMar.views.renderInicio());
 });
 
 document.addEventListener("DOMContentLoaded", () => {
   if (window.pywebview?.api) {
-    Tablero.cargarPrefs().then(() => Tablero.views.renderInicio());
+    OperaMar.cargarPrefs().then(() => OperaMar.views.renderInicio());
   }
 });
 
 document.querySelectorAll(".nav-item").forEach((n) => {
   n.onclick = () => {
-    if (n.dataset.nav === "inicio") Tablero.views.renderInicio();
-    if (n.dataset.nav === "avanzado") Tablero.views.renderAvanzado();
-    if (n.dataset.nav === "credenciales") Tablero.views.renderCredenciales();
-    if (n.dataset.nav === "cache") Tablero.views.renderCache();
-    if (n.dataset.nav === "acerca") Tablero.views.renderAcerca();
+    if (n.dataset.nav === "inicio") OperaMar.views.renderInicio();
+    if (n.dataset.nav === "credenciales") OperaMar.views.renderCredenciales();
+    if (n.dataset.nav === "cache") OperaMar.views.renderCache();
+    if (n.dataset.nav === "acerca") OperaMar.views.renderAcerca();
   };
 });
 
-window.addEventListener("resize", () => Tablero.onResize());
-Tablero.onResize();
+window.addEventListener("resize", () => OperaMar.onResize());
+OperaMar.onResize();
 
 document.addEventListener("keydown", (ev) => {
   if (ev.target.matches("input, textarea, select")) return;
-  const T = Tablero;
-  if (ev.key === "Enter" && T.state.vista === "wizard" && !T.state.busy) {
+  const O = OperaMar;
+  if (ev.key === "Enter" && O.state.vista === "wizard" && !O.state.busy) {
     ev.preventDefault();
-    T.wizard.next();
+    O.wizard.next();
   }
-  if (ev.key === "Escape" && T.state.vista === "wizard" && T.state.step > 0) {
+  if (ev.key === "Escape" && O.state.vista === "wizard" && O.state.step > 0) {
     ev.preventDefault();
-    T.wizard.collectStep();
-    T.state.step--;
-    T.renderWizard();
+    O.wizard.collectStep();
+    O.state.step--;
+    O.renderWizard().catch(console.error);
   }
   if (ev.ctrlKey && ev.key.toLowerCase() === "l") {
     ev.preventDefault();
-    T.clearLog();
+    O.clearLog();
   }
 });

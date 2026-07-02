@@ -1,10 +1,10 @@
 /* Feedback inline (reemplaza alert) */
-window.Tablero = window.Tablero || {};
+window.OperaMar = window.OperaMar || {};
 
 (() => {
-  const T = window.Tablero;
+  const O = window.OperaMar;
 
-  T.notify = (msg, kind = "err") => {
+  O.notify = (msg, kind = "err") => {
     const el = document.getElementById("inline-error");
     if (el) {
       el.textContent = msg;
@@ -12,15 +12,15 @@ window.Tablero = window.Tablero || {};
       el.classList.remove("hidden");
       return;
     }
-    T.setStatus(msg, kind === "ok" ? "listo" : "err");
+    O.setStatus(msg, kind === "ok" ? "listo" : "err");
   };
 
-  T.clearNotify = () => {
+  O.clearNotify = () => {
     const el = document.getElementById("inline-error");
     if (el) { el.textContent = ""; el.classList.add("hidden"); }
   };
 
-  T.fieldError = (id, msg) => {
+  O.fieldError = (id, msg) => {
     const f = document.getElementById(id)?.closest(".field") || document.getElementById(id)?.parentElement;
     if (f) {
       f.classList.add("field-error");
@@ -32,12 +32,12 @@ window.Tablero = window.Tablero || {};
       }
       hint.textContent = msg;
     }
-    T.notify(msg);
+    O.notify(msg);
   };
 
-  T.clearFieldErrors = () => {
+  O.clearFieldErrors = () => {
     document.querySelectorAll(".field-error").forEach((f) => f.classList.remove("field-error"));
     document.querySelectorAll(".field-err-msg").forEach((e) => e.remove());
-    T.clearNotify();
+    O.clearNotify();
   };
 })();
