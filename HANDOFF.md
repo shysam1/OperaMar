@@ -40,7 +40,7 @@ importa nada** del Tablero: si allá corrigen un bug en un módulo compartido
 - **F2 Productos/figuras** — HECHO (Cursor, 2026-07-01)
 - **F3 Export Excel + informe docx** — HECHA COMPLETA (Excel: Cursor; informe docx: Claude Code, 2026-07-01)
 - **F4 UI wizard OperaMar** — HECHO (Cursor, 2026-07-01; QA Claude Code 2026-07-02)
-- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — HECHO (Cursor, 2026-07-02; QA final Claude Code 2026-07-02). **PROYECTO COMPLETO**; pendiente solo regenerar la demo con el caché ERA5 de 40 años (`python generar_demo.py`).
+- **F5 Cierre: README, lanzadores, demo San Vicente/Coronel** — HECHO (Cursor, 2026-07-02; QA final Claude Code 2026-07-02). **Demo 40 años regenerada** 2026-07-06 (`generar_demo.py`, serie 1985–2024). **PROYECTO COMPLETO**.
 
 ## Entorno
 
@@ -49,6 +49,20 @@ Lanzar: `python app_web.py` (con consola) o `--gui` (sin consola).
 Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
+
+### 2026-07-06 · Tarea 4: zip de entrega regenerado (Cursor)
+*Qué/por qué:* `empaquetar_entrega.bat` → `dist/OperaMar_entrega_20260706.zip` con
+`io_era5.py` (timeseries), previews bajo demanda y resto del runtime.
+*Archivos:* `dist/OperaMar_entrega_20260706.zip`, `HANDOFF.md`.
+*Notas:* zip autocontenido (~0.09 MB código); sin salidas ni tests.
+
+### 2026-07-06 · Tarea 2: caché 40 años + demo definitiva (Cursor)
+*Qué/por qué:* descarga completada en `salidas/ERA5_-36p9700_-73p1600_19850101_20241231_serie/era5_serie.nc`
+(116 880 pasos, 1985-01-01 — 2024-12-31; híbrido viento timeseries + 480 tramos
+oleaje mensual). `python generar_demo.py` → demo **completa** (dragado + buceo):
+7 PNG + multipanel + xlsx + csv + docx por faena; matriz mes×año 1984–2024 en heatmap.
+*Archivos:* caché y salidas bajo `salidas/ERA5_-36p9700_-73p1600_19850101_20241231_serie/`.
+*Notas:* `pytest -q`: 69 tests en verde. Duración descarga ~5,4 h (CDS).
 
 ### 2026-07-06 · Tarea 2: caché 40 años — EN CURSO (Cursor)
 *Qué/por qué:* descarga `descargar_serie_timeseries(-36.97, -73.16, 1985-01-01,
