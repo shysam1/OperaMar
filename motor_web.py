@@ -164,8 +164,8 @@ def descargar_era5(lat, lon, inicio, fin, con_viento=True, log_fn=None):
         else:
             _log("Solicitando al Copernicus CDS (cola del servidor; "
                  "puede tardar varios minutos)…")
-        ds = io_era5.descargar_serie(lat, lon, inicio, fin,
-                                     incluir_viento=con_viento, log_fn=_log)
+        ds = io_era5.descargar_serie_timeseries(lat, lon, inicio, fin,
+                                                incluir_viento=con_viento, log_fn=_log)
         log = [f"Serie ERA5 descargada: {ds.sizes.get('time', 0)} pasos."]
         ds.close()
     return {"ruta": str(nc), "log": buffer.getvalue() + "\n".join(log)}
