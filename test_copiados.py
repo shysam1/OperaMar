@@ -109,6 +109,22 @@ def test_evaluar_productos_sin_particion():
 
 
 # ------------------------------------------------------------------ io_era5
+def _nc_timeseries_sintetico(ruta, con_viento=True):
+    """Estructura típica del dataset timeseries (punto único, mwp en vez de pp1d)."""
+    t = np.array(["2024-01-01T00", "2024-01-01T01", "2024-01-01T02"],
+                 dtype="datetime64[ns]")
+    datos = {
+        "swh": ("valid_time", [1.5, 1.6, 1.4]),
+        "mwp": ("valid_time", [8.0, 8.2, 7.9]),
+        "mwd": ("valid_time", [200.0, 205.0, 198.0]),
+    }
+    if con_viento:
+        datos["u10"] = ("valid_time", [2.0, 2.1, 1.8])
+        datos["v10"] = ("valid_time", [-1.0, -0.9, -1.2])
+    ds = xr.Dataset(datos, coords={"valid_time": t})
+    ds.to_netcdf(ruta)
+
+
 def test_io_era5_funciones_puras():
     import io_era5
 
@@ -121,6 +137,54 @@ def test_io_era5_funciones_puras():
         io_era5.validar_rango_fechas("2020-12-31", "2020-01-01")
     # La poda eliminó por completo el espectro 2D.
     assert not hasattr(io_era5, "descargar_espectro")
+
+
+def test_peticion_timeseries_incluye_variables():
+    import io_era5
+
+    pet = io_era5._peticion_timeseries(-36.97, -73.16, "2024-01-01", "2024-01-31")
+    assert pet["data_format"] == "netcdf"
+    assert pet["location"] == {"latitude": -36.97, "longitude": -73.16}
+    assert pet["date"] == "2024-01-01/2024-01-31"
+    assert "mean_wave_period" in pet["variable"]
+    assert "peak_wave_period" not in pet["variable"]
+    assert "10m_u_component_of_wind" in pet["variable"]
+
+
+def test_oleaje_timeseries_utilizable_detecta_nan():
+    import io_era5
+
+    t = np.array(["2024-01-01", "2024-01-02"], dtype="datetime64[ns]")
+    ds = xr.Dataset({
+        "Hs": ("time", [np.nan, np.nan]),
+        "Tp": ("time", [np.nan, np.nan]),
+        "Dir": ("time", [np.nan, np.nan]),
+    }, coords={"time": t})
+    assert not io_era5._oleaje_timeseries_utilizable(ds)
+
+
+def test_parsear_timeseries_mwp_a_tp(tmp_path):
+    import io_era5
+    import io_oleaje
+    import validacion
+
+    ruta = tmp_path / "ts.nc"
+    _nc_timeseries_sintetico(ruta)
+    ds = io_era5._parsear_timeseries_nc(
+        ruta, -36.97, -73.16, "2024-01-01", "2024-01-31")
+    assert {"Hs", "Tp", "Dir", "u10", "v10"} <= set(ds.data_vars)
+    assert ds.sizes["time"] == 3
+    assert float(ds["Tp"].isel(time=0)) == pytest.approx(8.0)
+    assert float(ds["Dir"].isel(time=0)) == pytest.approx(20.0)  # mwd 200 + 180
+    assert ds["Hs"].attrs["units"] == "m"
+
+    ruta_limpia = tmp_path / "limpia.nc"
+    ds.to_netcdf(ruta_limpia)
+    ds2 = io_oleaje.cargar(ruta_limpia)
+    try:
+        validacion.validar(ds2)
+    finally:
+        ds2.close()
 
 
 # ------------------------------------------------------------------ seguridad

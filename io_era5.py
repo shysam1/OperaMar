@@ -208,11 +208,16 @@ def _cliente():
     return cdsapi.Client()
 
 
-# Identificador del CDS del producto.
+# Identificador del CDS del producto (descarga por área, tramos mensuales).
 _DATASET_SERIE = "reanalysis-era5-single-levels"
+
+# Dataset de serie temporal en un punto (una petición para rangos largos).
+_DATASET_TIMESERIES = "reanalysis-era5-single-levels-timeseries"
 
 _VARS_SERIE = ["significant_height_of_combined_wind_waves_and_swell",
                "peak_wave_period", "mean_wave_direction"]
+_VARS_TIMESERIES_OLAJE = ["significant_height_of_combined_wind_waves_and_swell",
+                          "mean_wave_period", "mean_wave_direction"]
 _VARS_VIENTO = ["10m_u_component_of_wind", "10m_v_component_of_wind"]
 
 # El CDS suele rechazar peticiones ERA5 horarias NetCDF muy largas (403 cost limits).
@@ -430,8 +435,12 @@ def _rango_fechas(inicio, fin):
     return anios, meses, dias, horas
 
 
-def _peticion_serie(lat, lon, inicio, fin, incluir_viento=False, delta=0.25):
-    """Diccionario de petición CDS para la serie de parámetros integrados."""
+def _peticion_serie(lat, lon, inicio, fin, incluir_viento=False, delta=1.0):
+    """Diccionario de petición CDS para la serie de parámetros integrados.
+
+    delta=1° asegura varias celdas de la grilla de olas (0.5°) cerca de costa,
+    para poder elegir un punto marino si el más cercano es tierra (swh NaN).
+    """
     anios, meses, dias, horas = _rango_fechas(inicio, fin)
     variables = list(_VARS_SERIE) + (list(_VARS_VIENTO) if incluir_viento else [])
     return {
@@ -446,6 +455,9 @@ def _peticion_serie(lat, lon, inicio, fin, incluir_viento=False, delta=0.25):
 # Nombres cortos del .nc de ERA5 → variables canónicas del pipeline.
 _RENOMBRE_SERIE = {"swh": "Hs", "pp1d": "Tp", "mwd": "Dir",
                    "u10": "u10", "v10": "v10"}
+# Timeseries entrega período medio (mwp), no pico (pp1d); se mapea igual a Tp.
+_RENOMBRE_TIMESERIES = {"swh": "Hs", "mwp": "Tp", "pp1d": "Tp", "mwd": "Dir",
+                        "u10": "u10", "v10": "v10"}
 
 _ATRIBUTOS = {
     "Hs": {"long_name": "Altura significativa", "units": "m"},
@@ -514,6 +526,147 @@ def _longitud_para_grilla(lon, longitudes):
     return lon
 
 
+def _peticion_timeseries(lat, lon, inicio, fin, incluir_viento=True,
+                         solo_viento=False):
+    """Petición CDS para serie horaria en un punto (dataset timeseries)."""
+    s0, s1 = validar_rango_fechas(inicio, fin)
+    lat, lon = validar_coord_era5(lat, lon)
+    if solo_viento:
+        variables = list(_VARS_VIENTO)
+    else:
+        variables = list(_VARS_TIMESERIES_OLAJE)
+        if incluir_viento:
+            variables += list(_VARS_VIENTO)
+    return {
+        "variable": variables,
+        "location": {"latitude": lat, "longitude": lon},
+        "date": f"{s0}/{s1}",
+        "data_format": "netcdf",
+    }
+
+
+def _seleccionar_punto_valido(parte, lat, lon):
+    """
+    Selecciona el punto de la grilla más cercano a (lat, lon) con datos útiles.
+
+    En costa el vecino más cercano puede ser tierra (swh=NaN en toda la serie);
+    si hay varias celdas en la descarga, se prefiere la marina más próxima.
+    """
+    if "latitude" not in parte.dims or "longitude" not in parte.dims:
+        return parte
+    nlat = int(parte.sizes.get("latitude", 1))
+    nlon = int(parte.sizes.get("longitude", 1))
+    lon_ref = _longitud_para_grilla(lon, parte["longitude"].values)
+    if nlat == 1 and nlon == 1:
+        return parte.sel(latitude=lat, longitude=lon_ref, method="nearest")
+
+    ref = next((v for v in ("swh", "mwp", "mwd", "u10", "v10")
+                if v in parte.data_vars), None)
+    if ref is None:
+        return parte.sel(latitude=lat, longitude=lon_ref, method="nearest")
+
+    campo = parte[ref]
+    tname = "valid_time" if "valid_time" in campo.dims else "time"
+    if tname in campo.dims and campo.sizes.get(tname, 0) > 0:
+        muestra = campo.isel({tname: 0})
+    else:
+        muestra = campo
+    while muestra.ndim > 2:
+        muestra = muestra.isel({muestra.dims[0]: 0})
+
+    lats = np.asarray(parte["latitude"].values, float)
+    lons = np.asarray(parte["longitude"].values, float)
+    lon_grid = lons.copy()
+    if lon_grid.size and float(lon_grid.min()) >= 0 and lon_ref < 0:
+        lon_grid = np.where(lon_grid > 180, lon_grid - 360, lon_grid)
+
+    mejor_idx = None
+    mejor_d = None
+    vals = np.asarray(muestra.values, float)
+    for i in range(vals.shape[0] if vals.ndim >= 1 else 1):
+        for j in range(vals.shape[1] if vals.ndim >= 2 else 1):
+            v = vals[i, j] if vals.ndim >= 2 else vals[i]
+            if np.isnan(v):
+                continue
+            la = lats[i] if lats.ndim else float(lats)
+            lo = lon_grid[j] if lon_grid.ndim else float(lon_grid)
+            d = (la - lat) ** 2 + (lo - lon_ref) ** 2
+            if mejor_d is None or d < mejor_d:
+                mejor_d = d
+                mejor_idx = (i, j)
+    if mejor_idx is not None:
+        return parte.isel(latitude=mejor_idx[0], longitude=mejor_idx[1])
+    return parte.sel(latitude=lat, longitude=lon_ref, method="nearest")
+
+
+def _dataset_punto(parte, lat, lon):
+    """Reduce un stream CDS a serie 1D en el punto más cercano (si aplica)."""
+    if "latitude" in parte.dims and "longitude" in parte.dims:
+        return _seleccionar_punto_valido(parte, lat, lon)
+    return parte
+
+
+def _finalizar_serie_parseada(bruto, renombre, lat, lon, inicio=None, fin=None):
+    """Renombra variables ERA5 al contrato Hs/Tp/Dir (+ viento) del pipeline."""
+    if "valid_time" in bruto.variables:
+        bruto = bruto.rename({"valid_time": "time"})
+    presentes = {k: v for k, v in renombre.items() if k in bruto.data_vars}
+    if "swh" not in presentes:
+        raise ValueError("La descarga ERA5 no incluye altura de ola (swh).")
+    if "mwd" not in presentes:
+        raise ValueError("La descarga ERA5 no incluye dirección de ola (mwd).")
+    if "pp1d" not in presentes and "mwp" not in presentes:
+        raise ValueError(
+            "La descarga ERA5 no incluye período de ola (pp1d ni mwp).")
+    # Si coexisten pp1d y mwp, priorizar pico (flujo mensual).
+    if "pp1d" in presentes and "mwp" in presentes:
+        presentes = {k: v for k, v in presentes.items() if k != "mwp"}
+    ds = bruto[list(presentes)].rename(presentes)
+    if "Dir" in ds.data_vars:
+        ds["Dir"] = (ds["Dir"] + 180.0) % 360.0
+    for v, attrs in _ATRIBUTOS.items():
+        if v in ds.data_vars:
+            ds[v].attrs.update(attrs)
+    ds.attrs["fuente"] = f"ERA5 ({lat:.3f}, {lon:.3f})"
+    if inicio is not None and fin is not None:
+        s0, s1 = validar_rango_fechas(inicio, fin)
+        ds.attrs["periodo"] = f"{s0} — {s1}"
+    return ds
+
+
+def _parsear_viento_nc(ruta, lat, lon):
+    """Extrae u10/v10 de una descarga timeseries (solo atmósfera)."""
+    lat, lon = validar_coord_era5(lat, lon)
+    partes = []
+    for parte in _abrir_descarga_cds(ruta):
+        punto = _dataset_punto(parte, lat, lon)
+        partes.append(punto.drop_vars(_COORDS_EXTRA, errors="ignore"))
+    bruto = xr.merge(partes, compat="override")
+    if "valid_time" in bruto.variables:
+        bruto = bruto.rename({"valid_time": "time"})
+    presentes = {k: v for k, v in _RENOMBRE_TIMESERIES.items()
+                 if k in bruto.data_vars and k in ("u10", "v10")}
+    if not presentes:
+        raise ValueError("La descarga ERA5 no incluye viento (u10/v10).")
+    ds = bruto[list(presentes)].rename(presentes)
+    return ds
+
+
+def _parsear_timeseries_nc(ruta, lat, lon, inicio=None, fin=None):
+    """
+    Parsea la descarga del dataset timeseries (punto único, horario).
+    Olas y atmósfera pueden venir en streams distintos dentro de un ZIP.
+    """
+    lat, lon = validar_coord_era5(lat, lon)
+    partes = []
+    for parte in _abrir_descarga_cds(ruta):
+        punto = _dataset_punto(parte, lat, lon)
+        partes.append(punto.drop_vars(_COORDS_EXTRA, errors="ignore"))
+    bruto = xr.merge(partes, compat="override")
+    return _finalizar_serie_parseada(
+        bruto, _RENOMBRE_TIMESERIES, lat, lon, inicio, fin)
+
+
 def _parsear_serie_nc(ruta, lat, lon, inicio=None, fin=None):
     """
     Abre la descarga de ERA5 (un .nc plano o un .zip con un .nc por 'stream') y
@@ -526,32 +679,11 @@ def _parsear_serie_nc(ruta, lat, lon, inicio=None, fin=None):
     lat, lon = validar_coord_era5(lat, lon)
     partes = []
     for parte in _abrir_descarga_cds(ruta):
-        lon_sel = _longitud_para_grilla(lon, parte["longitude"].values)
-        punto = parte.sel(latitude=lat, longitude=lon_sel, method="nearest")
+        punto = _dataset_punto(parte, lat, lon)
         partes.append(punto.drop_vars(_COORDS_EXTRA, errors="ignore"))
     bruto = xr.merge(partes, compat="override")
-    if "valid_time" in bruto.variables:
-        bruto = bruto.rename({"valid_time": "time"})
-
-    presentes = {k: v for k, v in _RENOMBRE_SERIE.items() if k in bruto.data_vars}
-    if "swh" not in presentes:
-        raise ValueError("La descarga ERA5 no incluye altura de ola (swh).")
-    faltan = {"pp1d", "mwd"} - set(presentes)
-    if faltan:
-        raise ValueError(
-            f"La descarga ERA5 está incompleta (faltan: {', '.join(sorted(faltan))}).")
-    ds = bruto[list(presentes)].rename(presentes)
-    # ECMWF mwd = dirección de propagación; pipeline/SWAN usan procedencia náutica.
-    if "Dir" in ds.data_vars:
-        ds["Dir"] = (ds["Dir"] + 180.0) % 360.0
-    for v, attrs in _ATRIBUTOS.items():
-        if v in ds.data_vars:
-            ds[v].attrs.update(attrs)
-    ds.attrs["fuente"] = f"ERA5 ({lat:.3f}, {lon:.3f})"
-    if inicio is not None and fin is not None:
-        s0, s1 = validar_rango_fechas(inicio, fin)
-        ds.attrs["periodo"] = f"{s0} — {s1}"
-    return ds
+    return _finalizar_serie_parseada(
+        bruto, _RENOMBRE_SERIE, lat, lon, inicio, fin)
 
 
 def _nombre_fuente(lat, lon, sufijo, inicio=None, fin=None):
@@ -648,6 +780,141 @@ def _escribir_nc_atomico(ds, destino):
     tmp = destino.with_name(destino.name + ".part")
     ds.to_netcdf(tmp)
     tmp.replace(destino)
+
+
+def _error_variables_oleaje_timeseries(exc):
+    """True si el CDS rechazó variables de oleaje en el dataset timeseries."""
+    msg = str(exc).lower()
+    claves = ("variable", "not found", "invalid", "unavailable", "not available")
+    oleaje = ("wave", "swell", "mwp", "mwd", "swh", "mean_wave", "significant_height")
+    return any(k in msg for k in claves) and any(o in msg for o in oleaje)
+
+
+def _fraccion_nan(ds, variables):
+    """Fracción de NaN entre las variables indicadas (0 = limpio, 1 = todo NaN)."""
+    if not variables:
+        return 0.0
+    total = 0
+    nans = 0
+    for v in variables:
+        if v not in ds:
+            return 1.0
+        arr = np.asarray(ds[v].values, float)
+        total += arr.size
+        nans += int(np.isnan(arr).sum())
+    return nans / total if total else 1.0
+
+
+def _oleaje_timeseries_utilizable(ds, umbral_nan=0.95):
+    """False si el oleaje del timeseries es inutilizable (p. ej. celda de tierra)."""
+    return _fraccion_nan(ds, ("Hs", "Tp", "Dir")) < umbral_nan
+
+
+def _completar_oleaje_mensual(lat, lon, inicio, fin, carpeta, log_fn=None):
+    """Descarga solo oleaje (pp1d) por tramos mensuales y devuelve Hs/Tp/Dir."""
+    tramos = _particiones_descarga(inicio, fin)
+    if len(tramos) > 1 and log_fn:
+        nd = _dias_rango(inicio, fin)
+        log_fn(f"Oleaje mensual: {nd} días → {len(tramos)} peticiones al CDS…")
+    partes = _descargar_tramos_serie(
+        lat, lon, tramos, incluir_viento=False, carpeta=carpeta, log_fn=log_fn)
+    return _concatenar_series(partes)[["Hs", "Tp", "Dir"]]
+
+
+def _ensamblar_hibrido(ds_ola, ds_viento, incluir_viento=True):
+    """Une oleaje (mensual, 3 h) con viento timeseries alineado al mismo eje."""
+    if incluir_viento and ds_viento is not None and ds_viento.sizes.get("time", 0) > 0:
+        ds_viento = ds_viento.sel(time=ds_ola.time, method="nearest")
+        return xr.merge([ds_ola, ds_viento], compat="override").sortby("time")
+    return ds_ola.sortby("time")
+
+
+def _descargar_hibrido_timeseries(lat, lon, inicio, fin, carpeta,
+                                   incluir_viento=True, ds_viento=None,
+                                   log_fn=None):
+    """
+    Viento vía timeseries (rápido) + oleaje vía tramos mensuales (pp1d).
+    Se usa solo si el CDS no acepta las variables de ola en timeseries.
+    """
+    if log_fn:
+        log_fn("Híbrido: viento timeseries + oleaje mensual (pp1d)…")
+    if ds_viento is None and incluir_viento:
+        crudo_viento = carpeta / "timeseries_viento_cruda.nc"
+        try:
+            _retrieve_atomico(
+                _DATASET_TIMESERIES,
+                _peticion_timeseries(lat, lon, inicio, fin, solo_viento=True),
+                crudo_viento, log_fn=log_fn)
+            ds_viento = _parsear_viento_nc(crudo_viento, lat, lon)
+        finally:
+            if crudo_viento.exists():
+                crudo_viento.unlink()
+    elif ds_viento is not None and incluir_viento:
+        ds_viento = ds_viento[["u10", "v10"]]
+    else:
+        ds_viento = None
+
+    ds_ola = _completar_oleaje_mensual(lat, lon, inicio, fin, carpeta, log_fn)
+    return _ensamblar_hibrido(ds_ola, ds_viento, incluir_viento)
+
+
+def descargar_serie_timeseries(lat, lon, inicio, fin, incluir_viento=True,
+                               log_fn=None):
+    """
+    Descarga la serie ERA5 horaria en UNA petición al dataset timeseries del CDS.
+
+    Variables: Hs, Tp (desde mean_wave_period del CDS), Dir, u10, v10.
+    El resultado cumple el mismo contrato que descargar_serie() (parseado,
+    cacheado en era5_serie.nc). Si el CDS rechaza las variables de oleaje en
+    timeseries, recurre a viento timeseries + oleaje mensual.
+    """
+    lat, lon = validar_coord_era5(lat, lon)
+    carpeta, destino = ruta_cache_serie(lat, lon, inicio, fin)
+    if _serie_cache_limpia(destino):
+        if log_fn:
+            log_fn(f"Usando caché: {destino}")
+        return xr.open_dataset(destino)
+
+    crudo = carpeta / "timeseries_cruda.nc"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    try:
+        peticion = _peticion_timeseries(lat, lon, inicio, fin, incluir_viento)
+        if log_fn:
+            s0, s1 = validar_rango_fechas(inicio, fin)
+            log_fn(f"Timeseries CDS: {s0} → {s1} (1 petición)…")
+        try:
+            _retrieve_atomico(
+                _DATASET_TIMESERIES, peticion, crudo, log_fn=log_fn)
+        except Exception as exc:
+            if _error_variables_oleaje_timeseries(exc):
+                ds = _descargar_hibrido_timeseries(
+                    lat, lon, inicio, fin, carpeta,
+                    incluir_viento=incluir_viento, log_fn=log_fn)
+                _escribir_nc_atomico(ds, destino)
+                if log_fn:
+                    log_fn(f"Serie híbrida: {int(ds.sizes.get('time', 0))} pasos "
+                           f"→ {destino.name}.")
+                return ds
+            raise
+        if log_fn:
+            log_fn("Procesando NetCDF timeseries…")
+        ds = _parsear_timeseries_nc(crudo, lat, lon, inicio, fin)
+        if not _oleaje_timeseries_utilizable(ds):
+            if log_fn:
+                log_fn("Oleaje timeseries sin datos útiles (grilla 0.5° en costa); "
+                       "complementando con tramos mensuales…")
+            ds_viento = ds[["u10", "v10"]] if incluir_viento else None
+            ds = _descargar_hibrido_timeseries(
+                lat, lon, inicio, fin, carpeta,
+                incluir_viento=incluir_viento, ds_viento=ds_viento, log_fn=log_fn)
+        _escribir_nc_atomico(ds, destino)
+        if log_fn:
+            log_fn(f"Serie completa: {int(ds.sizes.get('time', 0))} pasos "
+                   f"→ {destino.name}.")
+        return ds
+    finally:
+        if crudo.exists():
+            crudo.unlink()
 
 
 def descargar_serie(lat, lon, inicio, fin, incluir_viento=True, log_fn=None):

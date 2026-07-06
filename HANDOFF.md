@@ -50,6 +50,17 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-06 · Tarea 1: descarga rápida ERA5 timeseries (Cursor)
+*Qué/por qué:* `descargar_serie_timeseries()` en `io_era5.py` — una petición al dataset
+`reanalysis-era5-single-levels-timeseries` (viento horario + oleaje). El parser mapea
+`mwp → Tp` (el timeseries no expone `peak_wave_period`; el flujo mensual sigue usando
+`pp1d`). En costa (p. ej. Coronel -36.97/-73.16) la grilla de olas 0.5° puede devolver
+NaN: fallback híbrido (viento timeseries + oleaje mensual) y selección de celda marina
+en descargas por área (`delta=1°`).
+*Archivos:* `io_era5.py`, `test_copiados.py`.
+*Notas:* `pytest -q`: 69 tests en verde. Prueba CDS enero 2024 Coronel: carga y validación
+OK vía híbrido. Punto -35.58/-72.66: timeseries puro (744 h) sin híbrido.
+
 ### 2026-07-02 · Publicado en GitHub (Claude Code)
 *Qué/por qué:* repo público en **https://github.com/shysam1/OperaMar** (remote
 `origin`, rama main con tracking). README con sección de capturas de la app
