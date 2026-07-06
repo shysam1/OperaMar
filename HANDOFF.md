@@ -50,6 +50,29 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-06 · QA tareas 1–4 aprobado + fix CRÍTICO: Dir invertida 180° (Claude Code)
+*Qué/por qué:* QA de las 4 tareas de Cursor: **aprobadas** (timeseries con híbrido
+correcto, caché 40 años sano en Hs/Tp — Tp mediana 12,9 s = pp1d real —, previews
+bajo demanda con confinamiento OK, zip completo con 32 archivos, 69 tests).
+Hallazgo crítico **preexistente** (heredado del Tablero, no de las tareas): el
+parser sumaba 180° a `mwd` asumiendo que ECMWF entrega propagación, pero `mwd`
+**ya es procedencia** (convención meteorológica, 0=desde N — Bidlot, "Ocean wave
+model output parameters" §3.4). Resultado: `Dir` invertida en todos los caches
+(Coronel quedaba "del NE", mediana 58°; lo físico es SW ~238°). Afectaba faenas
+con `sectores_dir_bloqueados` y el `Dir` del CSV; los KPIs de la demo no (ninguna
+faena del catálogo usa sectores). **Fix:** eliminado el +180 en
+`_finalizar_serie_parseada`, test actualizado (Dir se conserva), corregidos los
+488 .nc de `salidas/` (+180 una vez, verificado: mediana 238°/p95 287°) y demo
+regenerada desde el caché corregido.
+*Archivos:* `io_era5.py`, `test_copiados.py`, caches y demo bajo `salidas/`.
+*Notas:* 69 tests en verde. **El mismo bug existe en el Tablero Oleaje**
+(`io_era5.py` de origen; allá SWAN consume Dir → se aborda en la auditoría del
+Tablero). Pendiente para Cursor (MEDIO): en la ruta timeseries pura, `Tp` viene
+de `mwp` (período MEDIO) pero la app lo etiqueta "período peak" (faenas con
+`tp_max`, Excel e informe) — subestima Tp ~20–30 % en swell; etiquetar el origen
+en attrs/UI o convertir con factor documentado. El zip de entrega quedó
+desactualizado tras este fix: regenerar con `empaquetar_entrega.bat`.
+
 ### 2026-07-06 · Tarea 4: zip de entrega regenerado (Cursor)
 *Qué/por qué:* `empaquetar_entrega.bat` → `dist/OperaMar_entrega_20260706.zip` con
 `io_era5.py` (timeseries), previews bajo demanda y resto del runtime.

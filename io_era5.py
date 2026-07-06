@@ -622,8 +622,9 @@ def _finalizar_serie_parseada(bruto, renombre, lat, lon, inicio=None, fin=None):
     if "pp1d" in presentes and "mwp" in presentes:
         presentes = {k: v for k, v in presentes.items() if k != "mwp"}
     ds = bruto[list(presentes)].rename(presentes)
-    if "Dir" in ds.data_vars:
-        ds["Dir"] = (ds["Dir"] + 180.0) % 360.0
+    # ECMWF mwd ya viene en convención meteorológica (procedencia: 0=desde el
+    # N, 90=desde el E) — Bidlot, "Ocean wave model output parameters" §3.4.
+    # No sumar 180°: eso invertía la dirección (bug heredado del Tablero).
     for v, attrs in _ATRIBUTOS.items():
         if v in ds.data_vars:
             ds[v].attrs.update(attrs)

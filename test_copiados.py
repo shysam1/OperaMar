@@ -175,7 +175,8 @@ def test_parsear_timeseries_mwp_a_tp(tmp_path):
     assert {"Hs", "Tp", "Dir", "u10", "v10"} <= set(ds.data_vars)
     assert ds.sizes["time"] == 3
     assert float(ds["Tp"].isel(time=0)) == pytest.approx(8.0)
-    assert float(ds["Dir"].isel(time=0)) == pytest.approx(20.0)  # mwd 200 + 180
+    # mwd de ECMWF ya es procedencia (convención meteorológica): se conserva.
+    assert float(ds["Dir"].isel(time=0)) == pytest.approx(200.0)
     assert ds["Hs"].attrs["units"] == "m"
 
     ruta_limpia = tmp_path / "limpia.nc"
