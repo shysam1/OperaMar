@@ -50,6 +50,17 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-06 · Tarea 2: caché 40 años — EN CURSO (Cursor)
+*Qué/por qué:* descarga `descargar_serie_timeseries(-36.97, -73.16, 1985-01-01,
+2024-12-31)` hacia
+`salidas/ERA5_-36p9700_-73p1600_19850101_20241231_serie/era5_serie.nc`.
+Viento: 1 petición timeseries (12 MiB, OK). Oleaje: híbrido — grilla timeseries
+0.5° da NaN en costa; ~480 tramos mensuales (solo pp1d) en cola CDS, 2 en paralelo.
+*Archivos:* (ninguno nuevo aún; proceso en `salidas/.../chunks/`).
+*Notas:* **Bloqueo temporal por tiempo** (~6–8 h estimadas). Proceso en background;
+log: `salidas/descarga_40y.log`. Al terminar: `python generar_demo.py` y cerrar
+Tarea 2 + Tarea 4 (zip). Reanudable: los chunks cacheados no se repiden.
+
 ### 2026-07-06 · Tarea 3: previews bajo demanda (B3, Cursor)
 *Qué/por qué:* `analizar_faenas` ya no embebe PNG en base64 (~1–2 MB/faena); devuelve
 solo rutas (`multipanel`, `individuales`). El paso Resultados del wizard pide cada
