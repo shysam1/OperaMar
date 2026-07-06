@@ -477,7 +477,8 @@ def _faena_y_stats(ruta, faena_dict):
 def analizar_faenas(ruta, faenas_list, log_fn=None):
     """
     Ejecuta estadísticas + tablero de figuras por cada faena seleccionada.
-    Devuelve KPIs, rutas de PNG y vistas previas en base64.
+    Devuelve KPIs y rutas de las figuras PNG (sin base64; la UI pide
+    cada imagen con preview_archivo bajo demanda).
     """
     from faenas import desde_dict
     import tablero_ventanas
@@ -498,24 +499,14 @@ def analizar_faenas(ruta, faenas_list, log_fn=None):
         if log_fn:
             log_fn(f"Analizando faena {i + 1}/{total}: {faena.nombre}")
         tab = tablero_ventanas.generar_tablero(str(p), faena=faena)
-        previews = {}
-        mp = _imagen_a_base64(tab["multipanel"])
-        if mp:
-            previews["multipanel"] = mp
-        individuales = {}
-        for nombre, ruta_png in tab["individuales"].items():
-            ruta_png = str(ruta_png)
-            individuales[nombre] = ruta_png
-            prev = _imagen_a_base64(ruta_png)
-            if prev:
-                previews[nombre] = prev
+        individuales = {nombre: str(ruta_png)
+                        for nombre, ruta_png in tab["individuales"].items()}
         resultados[faena.nombre] = {
             "faena": faena.a_dict(),
             "kpi": tab["kpi"],
             "destino": str(tab["destino"]),
             "multipanel": str(tab["multipanel"]),
             "individuales": individuales,
-            "previews": previews,
             "disponibles": tab.get("disponibles", []),
         }
     return {"ruta_datos": str(p), "resultados": resultados}

@@ -1,6 +1,7 @@
 """Tests del puente web OperaMar (sin pywebview en runtime)."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -62,7 +63,8 @@ def test_analizar_faenas(tmp_path):
         item = res["resultados"][nombre]
         assert "kpi" in item
         assert "multipanel" in item
-        assert item["previews"].get("multipanel")
+        assert Path(item["multipanel"]).is_file()
+        assert "previews" not in item
 
 
 def test_exportar_excel_csv_informe(tmp_path):

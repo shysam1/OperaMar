@@ -159,21 +159,44 @@ window.OperaMar = window.OperaMar || {};
     </div>`;
   }
 
+  async function previewDesdeRuta(ruta) {
+    if (!ruta) return null;
+    const res = await O.py("preview_archivo", ruta);
+    return res?.ok ? res.img : null;
+  }
+
   function renderResultadosFaena(nombre, data) {
-    const prev = data.previews || {};
     const ind = data.individuales || {};
-    const thumbs = Object.keys(ind).map((k) => prev[k] ? `
+    const thumbs = Object.keys(ind).map((k) => `
       <figure class="fig-thumb">
-        <img src="${prev[k]}" alt="${O.esc(k)}"/>
+        <img data-preview-ruta="${O.esc(ind[k])}" alt="${O.esc(k)}" class="preview-lazy"/>
         <figcaption>${O.esc(k)}</figcaption>
-      </figure>` : "").join("");
+      </figure>`).join("");
+    const mp = data.multipanel || "";
     return `
       ${kpiCards(data.kpi)}
       <div class="preview-panel" style="margin-top:12px">
         <h4 class="section-title">Tablero multipanel</h4>
-        ${prev.multipanel ? `<img src="${prev.multipanel}" alt="Tablero" class="preview-img"/>` : "<p class='hint'>Sin vista previa.</p>"}
+        ${mp
+          ? `<img data-preview-ruta="${O.esc(mp)}" alt="Tablero" class="preview-img preview-lazy"/>`
+          : "<p class='hint'>Sin vista previa.</p>"}
       </div>
       <div class="fig-grid">${thumbs}</div>`;
+  }
+
+  async function cargarPreviewsResultados(panel, data) {
+    if (!panel || !data) return;
+    const imgs = panel.querySelectorAll("img[data-preview-ruta]");
+    await Promise.all([...imgs].map(async (img) => {
+      const ruta = img.dataset.previewRuta;
+      if (!ruta) return;
+      img.alt = img.alt || "Figura";
+      const src = await previewDesdeRuta(ruta);
+      if (src) img.src = src;
+      else img.replaceWith(Object.assign(document.createElement("p"), {
+        className: "hint", textContent: "No se pudo cargar la figura.",
+      }));
+    }));
   }
 
   O.wizardVentanas = {
@@ -186,6 +209,12 @@ window.OperaMar = window.OperaMar || {};
       if (id === "resultados") body.innerHTML = this.stepResultados();
       if (id === "exportar") body.innerHTML = this.stepExportar();
       this.bind(id);
+      if (id === "resultados") {
+        const panel = document.getElementById("resultados-panel");
+        const res = O.state.ctx.analisis;
+        const activa = res?.resultados?.[O.state.ctx.faenaActiva];
+        await cargarPreviewsResultados(panel, activa);
+      }
     },
 
     stepDatos() {
@@ -414,13 +443,14 @@ window.OperaMar = window.OperaMar || {};
 
       if (id === "resultados") {
         document.querySelectorAll("[data-tab-faena]").forEach((btn) => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             O.state.ctx.faenaActiva = btn.dataset.tabFaena;
             const res = O.state.ctx.analisis.resultados[btn.dataset.tabFaena];
             document.querySelectorAll("[data-tab-faena]").forEach((b) =>
               b.classList.toggle("active", b === btn));
-            document.getElementById("resultados-panel").innerHTML =
-              renderResultadosFaena(btn.dataset.tabFaena, res);
+            const panel = document.getElementById("resultados-panel");
+            panel.innerHTML = renderResultadosFaena(btn.dataset.tabFaena, res);
+            await cargarPreviewsResultados(panel, res);
           };
         });
       }

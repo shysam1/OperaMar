@@ -50,6 +50,13 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-06 · Tarea 3: previews bajo demanda (B3, Cursor)
+*Qué/por qué:* `analizar_faenas` ya no embebe PNG en base64 (~1–2 MB/faena); devuelve
+solo rutas (`multipanel`, `individuales`). El paso Resultados del wizard pide cada
+imagen con `preview_archivo` al renderizar (misma confinación que exports).
+*Archivos:* `motor_web.py`, `ui/js/wizard-ventanas.js`, `test_motor_web.py`.
+*Notas:* `pytest -q`: 69 tests en verde. `app_web.py` arranca sin error de import.
+
 ### 2026-07-06 · Tarea 1: descarga rápida ERA5 timeseries (Cursor)
 *Qué/por qué:* `descargar_serie_timeseries()` en `io_era5.py` — una petición al dataset
 `reanalysis-era5-single-levels-timeseries` (viento horario + oleaje). El parser mapea
