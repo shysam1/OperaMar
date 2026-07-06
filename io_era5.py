@@ -459,6 +459,9 @@ _RENOMBRE_SERIE = {"swh": "Hs", "pp1d": "Tp", "mwd": "Dir",
 _RENOMBRE_TIMESERIES = {"swh": "Hs", "mwp": "Tp", "pp1d": "Tp", "mwd": "Dir",
                         "u10": "u10", "v10": "v10"}
 
+# Relación empírica Tp_peak ≈ 1,1–1,3 · Tm en oleaje tipo JONSWAP (aproximada).
+FACTOR_TM_A_TP = 1.2
+
 _ATRIBUTOS = {
     "Hs": {"long_name": "Altura significativa", "units": "m"},
     "Tp": {"long_name": "Período de pico", "units": "s"},
@@ -621,6 +624,7 @@ def _finalizar_serie_parseada(bruto, renombre, lat, lon, inicio=None, fin=None):
     # Si coexisten pp1d y mwp, priorizar pico (flujo mensual).
     if "pp1d" in presentes and "mwp" in presentes:
         presentes = {k: v for k, v in presentes.items() if k != "mwp"}
+    var_periodo = "pp1d" if "pp1d" in presentes else "mwp"
     ds = bruto[list(presentes)].rename(presentes)
     # ECMWF mwd ya viene en convención meteorológica (procedencia: 0=desde el
     # N, 90=desde el E) — Bidlot, "Ocean wave model output parameters" §3.4.
@@ -628,6 +632,15 @@ def _finalizar_serie_parseada(bruto, renombre, lat, lon, inicio=None, fin=None):
     for v, attrs in _ATRIBUTOS.items():
         if v in ds.data_vars:
             ds[v].attrs.update(attrs)
+    if var_periodo == "mwp":
+        ds["Tp"] = ds["Tp"] * FACTOR_TM_A_TP
+        ds["Tp"].attrs["origen"] = "mwp*1.2 (medio→peak aprox, ERA5)"
+    else:
+        ds["Tp"].attrs["origen"] = "pp1d (peak, ERA5)"
+    # Marca de convención: las cachés parseadas ANTES del fix de la Dir guardan
+    # la dirección invertida 180°; sin esta marca se consideran inutilizables
+    # y se re-descargan/re-parsean (ver _serie_cache_limpia).
+    ds.attrs["dir_convencion"] = "procedencia"
     ds.attrs["fuente"] = f"ERA5 ({lat:.3f}, {lon:.3f})"
     if inicio is not None and fin is not None:
         s0, s1 = validar_rango_fechas(inicio, fin)
@@ -763,15 +776,18 @@ def _retrieve_atomico(dataset, peticion, destino, log_fn=None):
 
 def _serie_cache_limpia(ruta):
     """
-    True si el .nc cacheado ya es la serie PARSEADA del pipeline (abrible y con
-    'Hs'). El CDS entrega una descarga cruda (zip/multi-stream) que el resto del
-    pipeline (io_oleaje.cargar) no sabe leer; por eso se cachea la serie ya limpia.
+    True si el .nc cacheado ya es la serie PARSEADA del pipeline (abrible, con
+    'Hs' y con la convención de dirección vigente). El CDS entrega una descarga
+    cruda (zip/multi-stream) que el resto del pipeline (io_oleaje.cargar) no sabe
+    leer; por eso se cachea la serie ya limpia. Las cachés sin la marca
+    'dir_convencion' son de versiones con la Dir invertida 180° y se descartan.
     """
     try:
         if not ruta.exists() or ruta.stat().st_size == 0:
             return False
         with xr.open_dataset(ruta) as ds:
-            return "Hs" in ds.data_vars
+            return ("Hs" in ds.data_vars
+                    and ds.attrs.get("dir_convencion") == "procedencia")
     except Exception:
         return False
 

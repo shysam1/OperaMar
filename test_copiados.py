@@ -125,6 +125,18 @@ def _nc_timeseries_sintetico(ruta, con_viento=True):
     ds.to_netcdf(ruta)
 
 
+def _nc_pp1d_sintetico(ruta):
+    """Estructura típica del flujo mensual (pp1d = período peak)."""
+    t = np.array(["2024-01-01T00", "2024-01-01T01", "2024-01-01T02"],
+                 dtype="datetime64[ns]")
+    ds = xr.Dataset({
+        "swh": ("time", [1.5, 1.6, 1.4]),
+        "pp1d": ("time", [10.0, 10.5, 9.8]),
+        "mwd": ("time", [200.0, 205.0, 198.0]),
+    }, coords={"time": t})
+    ds.to_netcdf(ruta)
+
+
 def test_io_era5_funciones_puras():
     import io_era5
 
@@ -174,7 +186,8 @@ def test_parsear_timeseries_mwp_a_tp(tmp_path):
         ruta, -36.97, -73.16, "2024-01-01", "2024-01-31")
     assert {"Hs", "Tp", "Dir", "u10", "v10"} <= set(ds.data_vars)
     assert ds.sizes["time"] == 3
-    assert float(ds["Tp"].isel(time=0)) == pytest.approx(8.0)
+    assert float(ds["Tp"].isel(time=0)) == pytest.approx(8.0 * io_era5.FACTOR_TM_A_TP)
+    assert "mwp" in ds["Tp"].attrs["origen"]
     # mwd de ECMWF ya es procedencia (convención meteorológica): se conserva.
     assert float(ds["Dir"].isel(time=0)) == pytest.approx(200.0)
     assert ds["Hs"].attrs["units"] == "m"
@@ -186,6 +199,41 @@ def test_parsear_timeseries_mwp_a_tp(tmp_path):
         validacion.validar(ds2)
     finally:
         ds2.close()
+
+
+def test_origen_periodo_tp_pp1d_y_mwp(tmp_path):
+    import io_era5
+
+    ruta_pp1d = tmp_path / "pp1d.nc"
+    _nc_pp1d_sintetico(ruta_pp1d)
+    ds_pp = io_era5._parsear_serie_nc(ruta_pp1d, -36.97, -73.16)
+    assert float(ds_pp["Tp"].isel(time=0)) == pytest.approx(10.0)
+    assert "pp1d" in ds_pp["Tp"].attrs["origen"]
+
+    ruta_mwp = tmp_path / "mwp.nc"
+    _nc_timeseries_sintetico(ruta_mwp)
+    ds_mwp = io_era5._parsear_timeseries_nc(ruta_mwp, -36.97, -73.16)
+    assert float(ds_mwp["Tp"].isel(time=0)) == pytest.approx(8.0 * io_era5.FACTOR_TM_A_TP)
+    assert "mwp" in ds_mwp["Tp"].attrs["origen"]
+
+
+def test_cache_sin_marca_convencion_se_descarta(tmp_path):
+    """Una caché sin dir_convencion='procedencia' (Dir posiblemente invertida)
+    se considera sucia y se re-descarga; con la marca, se acepta."""
+    import io_era5
+
+    t = np.array(["2024-01-01", "2024-01-02"], dtype="datetime64[ns]")
+    base = xr.Dataset({"Hs": ("time", [1.0, 1.2])}, coords={"time": t})
+
+    vieja = tmp_path / "vieja.nc"
+    base.to_netcdf(vieja)
+    assert not io_era5._serie_cache_limpia(vieja)
+
+    nueva = tmp_path / "nueva.nc"
+    marcada = base.copy()
+    marcada.attrs["dir_convencion"] = "procedencia"
+    marcada.to_netcdf(nueva)
+    assert io_era5._serie_cache_limpia(nueva)
 
 
 # ------------------------------------------------------------------ seguridad

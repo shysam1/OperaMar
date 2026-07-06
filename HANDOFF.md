@@ -50,6 +50,36 @@ Tests: `pytest -q`. Credenciales CDS en `~/.cdsapirc` (la UI las gestiona).
 
 ## Registro de cambios
 
+### 2026-07-06 · Fix MEDIO: Tp desde mwp con factor JONSWAP 1,2 (Cursor)
+*Qué/por qué:* En la ruta timeseries pura, ERA5 entrega `mwp` (período medio) pero
+la app lo trataba como peak en `tp_max`, umbrales e informes — subestimaba Tp
+~20–30 % y ablandaba criterios (p. ej. izaje con grúa). Ahora `_finalizar_serie_parseada`
+convierte `mwp → Tp_peak` con `FACTOR_TM_A_TP = 1.2` (relación empírica JONSWAP,
+aproximada; el usuario puede revisar el factor). El flujo mensual `pp1d` no cambia.
+Se registra `ds["Tp"].attrs["origen"]` (`pp1d (peak, ERA5)` o
+`mwp*1.2 (medio→peak aprox, ERA5)`). Excel e informe docx muestran nota al pie
+cuando el origen es mwp. `stats["tp_origen"]` propaga el attr al motor.
+*Archivos:* `io_era5.py`, `ventanas.py`, `export_excel.py`, `informe_operamar.py`,
+`test_copiados.py`, `HANDOFF.md`.
+*Notas:* `pytest -q`: 71 tests en verde (+1 `test_origen_periodo_tp_pp1d_y_mwp`).
+Caché 40 años `ERA5_-36p9700_-73p1600_...` (pp1d) **no tocado**. Factor 1,2
+discutible — pendiente decisión del usuario si ajustar. Regenerar zip de entrega
+cuando corresponda.
+
+### 2026-07-06 · Paridad con el Tablero: guarda de caché por convención de Dir (Claude Code)
+*Qué/por qué:* completa el fix de Dir del mismo día para igualar la robustez de
+la corrección que la auditoría hizo en el Tablero Oleaje. Antes el fix dependía
+de haber corregido los .nc a mano; ahora `_finalizar_serie_parseada` sella cada
+serie con `ds.attrs["dir_convencion"] = "procedencia"` y `_serie_cache_limpia`
+solo acepta cachés con esa marca. Así una caché de una versión previa (Dir
+invertida 180°) se considera sucia y se re-descarga/re-parsea en vez de usarse.
+Las 488 cachés de `salidas/` (485 chunks + 3 series, ya con Dir corregida) se
+sellaron con la marca para que NO se invaliden (la de 40 años sigue aceptada,
+verificado). Nuevo test `test_cache_sin_marca_convencion_se_descarta`.
+*Archivos:* `io_era5.py`, `test_copiados.py`, atributos de los .nc en `salidas/`.
+*Notas:* 70 tests en verde. El zip de entrega no cambia (excluye .nc y el guarda
+es interno). Mecanismo idéntico al del Tablero (`dir_convencion`).
+
 ### 2026-07-06 · QA tareas 1–4 aprobado + fix CRÍTICO: Dir invertida 180° (Claude Code)
 *Qué/por qué:* QA de las 4 tareas de Cursor: **aprobadas** (timeseries con híbrido
 correcto, caché 40 años sano en Hs/Tp — Tp mediana 12,9 s = pp1d real —, previews

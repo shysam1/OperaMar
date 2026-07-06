@@ -32,6 +32,10 @@ _DISCLAIMER = (
     "para cada proyecto."
 )
 
+_NOTA_TP_DESDE_MWP = (
+    "Período peak estimado desde el período medio de ERA5 (factor 1,2)."
+)
+
 _ETIQUETAS_KPI = {
     "operatividad_bruta_pct": "Operatividad bruta [%]",
     "operatividad_util_pct": "Operatividad útil [%]",
@@ -113,6 +117,10 @@ def _hoja_resumen(ws, stats):
         _celda(ws, fila, 1, etiqueta, negrita=True)
         _celda(ws, fila, 2, valor)
         fila += 1
+
+    if "mwp" in stats.get("tp_origen", ""):
+        fila += 1
+        _celda(ws, fila, 1, _NOTA_TP_DESDE_MWP)
 
     fila += 1
     _celda(ws, fila, 1, _DISCLAIMER)

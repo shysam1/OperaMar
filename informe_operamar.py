@@ -35,6 +35,10 @@ _DISCLAIMER = (
     "contratista, por lo que deben validarse para cada proyecto."
 )
 
+_NOTA_TP_DESDE_MWP = (
+    "Período peak estimado desde el período medio de ERA5 (factor 1,2)."
+)
+
 # Orden y captions de las figuras del tablero (claves = nombres de producto).
 _FIGURAS_INFORME = (
     ("Heatmap operatividad mes×año",
@@ -230,6 +234,9 @@ def _seccion_metodologia(doc, stats):
     filas.append(("Duración mínima de ventana",
                   f"{_num(faena['duracion_min_h'], 0)} h"))
     _tabla(doc, ("Criterio", "Umbral"), filas)
+
+    if "mwp" in stats.get("tp_origen", ""):
+        _parrafo(doc, _NOTA_TP_DESDE_MWP)
 
     _bullets(doc, [
         ("Ventana de trabajo válida: período operable continuo con duración "

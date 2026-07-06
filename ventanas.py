@@ -373,12 +373,17 @@ def estadisticas_operatividad(ds, faena):
         "datos_faltantes_pct": float(100.0 * diag["n_faltante"] / n),
     }
 
+    tp_origen = ""
+    if "Tp" in ds:
+        tp_origen = ds["Tp"].attrs.get("origen", "")
+
     return {
         "faena": faena.a_dict(),
         "dt_h": dt_h,
         "n_pasos": n,
         "periodo": (t_local[0], t_local[-1]),
         "zona_horaria": ZONA_LOCAL,
+        "tp_origen": tp_origen,
         "mascara_operable": mascara,
         "mascara_util": util,
         "t_local": t_local,
